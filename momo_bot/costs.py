@@ -28,7 +28,7 @@ class BacktestCostConfig:
     source: str = "default"
     taker_share: float = 1.0
     maker_fee: float = 0.0002
-    taker_fee: float = 0.0004
+    taker_fee: float = 0.0005
     slippage_bps: float = 0.0
     include_funding: bool = True
     funding_mode: str = "zero"
@@ -73,7 +73,15 @@ def calculate_costs(
     slippage = turnover * (float(config.slippage_bps) / 10_000.0)
 
     if config.include_funding and funding_rates is not None and not funding_rates.empty:
-        aligned_funding = funding_rates.reindex(index, method="ffill").fillna(0.0)
+        # Each settlement belongs to the first bar ending at or after it.
+        if isinstance(index, pd.DatetimeIndex):
+            bars = pd.to_datetime(index, utc=True)
+            events = pd.to_datetime(funding_rates.index, utc=True)
+        else:
+            bars, events = index, funding_rates.index
+        bins = bars.searchsorted(events, side="left")
+        aligned_funding = funding_rates.groupby(bins).sum().reindex(range(len(index)), fill_value=0.0)
+        aligned_funding.index = index
         funding = target.shift(1).fillna(0.0) * aligned_funding
     else:
         funding = zero.copy()

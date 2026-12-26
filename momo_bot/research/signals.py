@@ -93,6 +93,9 @@ def _capped_simplex(weights: pd.Series, cap: float) -> pd.Series:
     remaining = 1.0
     while free.any():
         free_values = result[free]
+        if free_values.sum() == 0:
+            result.loc[free] = remaining / free.sum()
+            break
         allocation = free_values / free_values.sum() * remaining
         over = allocation > cap + 1e-12
         if not over.any():
@@ -133,13 +136,15 @@ def pooled_rule_scores(forecasts: Mapping[str, pd.DataFrame], prices: pd.DataFra
         for column in frame:
             pnl = frame[column].shift(1).div(10.0) * returns
             vol = pnl.std()
-            score = 0.0 if not np.isfinite(vol) or vol <= 0 else max(float(pnl.mean() / vol), 0.0)
+            if pnl.count() < (180 if len(prices) >= 240 else 20) or not np.isfinite(vol) or vol <= 0:
+                continue
+            score = max(float(pnl.mean() / vol), 0.0)
             samples.append(pd.Series({"rule": column, "score": score, "symbol": symbol}))
     if not samples:
         first = next(iter(forecasts.values()), pd.DataFrame(columns=[f"ewmac_{a}_{b}" for a, b in EWMAC_RULES]))
         return equal_rule_weights(first.columns)
     table = pd.DataFrame(samples)
-    return table.groupby("rule")["score"].median()
+    return table.groupby("rule")["score"].median().reindex(next(iter(forecasts.values())).columns, fill_value=0.0)
 
 
 def pooled_forecast_scalars(
@@ -206,7 +211,7 @@ def expanding_refit_weights(
         rows[pd.Timestamp(refit_date)] = constrained_shrunk_weights(
             scores,
             shrinkage_to_equal=config.shrinkage_to_equal,
-            max_rule_weight=config.max_rule_weight,
+            max_rule_weight=max(config.max_rule_weight, 1.0 / len(scores)),
         )
         if config.refit_schedule == "frozen":
             break
@@ -230,7 +235,7 @@ def cross_sectional_percentiles(forecasts: pd.DataFrame, membership: pd.DataFram
 
 
 def continuous_rank_weights(percentiles: pd.DataFrame) -> pd.DataFrame:
-    centered = percentiles - 0.5
+    centered = percentiles.sub(percentiles.mean(axis=1), axis=0)
     gross = centered.abs().sum(axis=1).replace(0.0, np.nan)
     return centered.div(gross, axis=0).fillna(0.0)
 
@@ -238,8 +243,11 @@ def continuous_rank_weights(percentiles: pd.DataFrame) -> pd.DataFrame:
 def basket_rank_weights(percentiles: pd.DataFrame, fraction: float) -> pd.DataFrame:
     if not 0.0 < fraction < 0.5:
         raise ValueError("fraction must be between zero and one half")
-    long_mask = percentiles >= 1.0 - fraction
-    short_mask = percentiles <= fraction
+    ranks = percentiles.where(np.isfinite(percentiles)).rank(axis=1, method="first")
+    count = ranks.count(axis=1)
+    k = np.minimum(np.floor(count * fraction).clip(lower=1), count // 2)
+    long_mask = ranks.gt(count - k, axis=0)
+    short_mask = ranks.le(k, axis=0)
     long_count = long_mask.sum(axis=1).replace(0, np.nan)
     short_count = short_mask.sum(axis=1).replace(0, np.nan)
     return long_mask.div(long_count, axis=0).fillna(0.0) * 0.5 - short_mask.div(short_count, axis=0).fillna(0.0) * 0.5

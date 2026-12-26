@@ -194,7 +194,7 @@ def _position_size_from_forecast(
 
     actual_lookback = min(vol_lookback, max(2, len(price.dropna())))
     vol = price.diff().rolling(window=actual_lookback, min_periods=max(2, actual_lookback // 2)).std()
-    vol = vol.replace(0, np.nan).bfill().ffill().fillna(1e-8)
+    vol = vol.replace(0, np.nan).ffill()
 
     positions = (forecast / 10.0) * (per_period_risk / vol)
     positions = positions.ffill().fillna(0.0)
@@ -1307,7 +1307,7 @@ def carver_gen_signal_unified(
             # --- Position Sizing (risk-targeted) ---
             positions, positions_usd = _position_size_from_forecast(
                 price,
-                weighted_signal,
+                final_capped_signal,
                 portfolio_value=portfolio_value,
                 target_vol_annual=target_vol_annual,
                 data_frequency=data_frequency,

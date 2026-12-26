@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from momo_bot.research.config import RiskConfig
+from momo_bot.research.portfolio import risk_target_weights
 from momo_bot.research.signals import (
     basket_rank_weights, beta_constrained_weights, breakout_forecast, btc_hedged_weights,
     btc_residualized_forecasts, continuous_rank_weights, cross_sectional_percentiles,
@@ -47,9 +49,14 @@ def digest_frame(frame: pd.DataFrame) -> str:
     return hashlib.sha256(pd.util.hash_pandas_object(frame, index=True).values.tobytes()).hexdigest()
 
 
-def load_full_price_panel() -> pd.DataFrame:
-    refreshed = pd.read_pickle(ROOT / "data_store/crypto_research_prices_1d.pkl").sort_index()
-    legacy_path = ROOT / "data_store/crypto_tickers_1d.pkl"
+def load_full_price_panel(root: Path | None = None) -> pd.DataFrame:
+    base = Path(root) if root is not None else ROOT
+    filename = "crypto_research_prices_1d.pkl"
+    directories = (base / "data_store", base / "inputs", base, base / "data_store/crypto_momentum_research/inputs")
+    directory = next((d for d in directories if (d / filename).exists()), directories[0])
+    refreshed = pd.read_pickle(directory / filename).sort_index()
+    refreshed.index = pd.to_datetime(refreshed.index, utc=True).tz_localize(None)
+    legacy_path = directory / "crypto_tickers_1d.pkl"
     if not legacy_path.exists():
         return refreshed
     try:
@@ -67,7 +74,6 @@ def load_full_price_panel() -> pd.DataFrame:
         pd.StringDtype = CompatibleStringDtype
         legacy = pd.read_pickle(legacy_path)
     legacy.index = pd.to_datetime(legacy.index, utc=True).tz_localize(None)
-    refreshed.index = pd.to_datetime(refreshed.index, utc=True).tz_localize(None)
     panel = refreshed.combine_first(legacy)
     usable = [column for column in panel.columns
               if str(column).endswith("USDT") and column not in EXCLUDED_NON_STANDARD_CONTRACTS
@@ -123,10 +129,14 @@ def refit_indices(index: pd.DatetimeIndex, schedule: str) -> list[int]:
 
 
 def capped_simplex(values: np.ndarray, cap: float) -> np.ndarray:
+    cap = max(cap, 1.0 / len(values))
     values = np.maximum(np.nan_to_num(values, nan=0), 0)
     values = values / values.sum() if values.sum() > 0 else np.ones_like(values) / len(values)
     result = np.zeros_like(values); free = np.ones(len(values), dtype=bool); remaining = 1.
     while free.any():
+        if values[free].sum() == 0:
+            result[free] = remaining / free.sum()
+            break
         proposal = values[free] / values[free].sum() * remaining
         over = proposal > cap + 1e-12
         if not over.any(): result[free] = proposal; break
@@ -134,31 +144,55 @@ def capped_simplex(values: np.ndarray, cap: float) -> np.ndarray:
     return result
 
 
+def pooled_pnl_scores(pnl: np.ndarray, history_length: int) -> np.ndarray:
+    """Pool only listed, sufficiently observed assets with positive realized risk."""
+    n_rules = pnl.shape[-1]
+    eligible = np.isfinite(pnl).sum(axis=0) >= (180 if history_length >= 240 else 20)
+    sample = pnl[:, eligible]
+    mean = np.nanmean(sample, axis=0)
+    std = np.nanstd(sample, axis=0, ddof=1)
+    ratios = np.full(eligible.shape, np.nan)
+    ratios[eligible] = np.divide(mean, std, out=np.full_like(mean, np.nan), where=np.isfinite(std) & (std > 0))
+    scores = np.zeros(n_rules)
+    valid = np.isfinite(ratios).any(axis=0)
+    scores[valid] = np.nanmedian(np.maximum(ratios[:, valid], 0), axis=0)
+    return scores
+
+
 def calibration_path(raw: np.ndarray, returns: np.ndarray, index: pd.DatetimeIndex, schedule: str,
                      shrink: float, weight_cap: float, smoothing: int,
-                     history_days: int | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                     history_days: int | None = None, *, net_vol_scaled: bool = True,
+                     one_way_cost: float = 0.0010, vol_window: int = 60) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     t_count, _, rule_count = raw.shape
     scalar_steps = np.full((t_count, rule_count), np.nan)
     weight_steps = np.full((t_count, rule_count), np.nan)
     dfm_steps = np.full(t_count, np.nan)
+    if net_vol_scaled:
+        daily_vol = pd.DataFrame(returns).rolling(vol_window, min_periods=vol_window).std().to_numpy()
     for location in refit_indices(index, schedule):
         start = 0 if history_days is None else int(index.searchsorted(index[location] - pd.Timedelta(days=history_days), side="left"))
         history = raw[start:location]
         scalars = np.array([10 / np.nanmedian(np.abs(history[:, :, r])) for r in range(rule_count)])
         scaled = np.clip(history * scalars, -20, 20)
-        # Forecasts are known only after the daily close. Use the following full
-        # close-to-close interval for pooled fitting, never the contemporaneous overnight.
-        pnl = scaled[:-2] / 10 * returns[start + 2:location, :, None]
-        mean = np.nanmean(pnl, axis=0); std = np.nanstd(pnl, axis=0, ddof=1)
-        scores = np.nanmedian(np.maximum(np.divide(mean, std, out=np.zeros_like(mean), where=std > 0), 0), axis=0)
+        if net_vol_scaled:
+            vol = daily_vol[start:location - 1, :, None].copy()
+            vol[:vol_window - 1] = np.nan  # keep rolling fits inside the training window
+            exposure = np.divide(scaled[:-1] / 10, vol, out=np.full_like(scaled[:-1], np.nan), where=vol > 0)
+            turnover = np.abs(np.diff(np.nan_to_num(exposure), axis=0, prepend=np.zeros_like(exposure[:1])))
+            pnl = exposure * returns[start + 1:location, :, None] - one_way_cost * turnover
+        else:
+            pnl = scaled[:-2] / 10 * returns[start + 2:location, :, None]
+        scores = pooled_pnl_scores(pnl, len(history))
         raw_weights = scores / scores.sum() if scores.sum() > 0 else np.ones(rule_count) / rule_count
         equal = np.ones(rule_count) / rule_count
         weights = capped_simplex((1 - shrink) * raw_weights + shrink * equal, weight_cap)
         flat = scaled.reshape(-1, rule_count)
-        corr = pd.DataFrame(flat).corr().fillna(0).to_numpy(); np.fill_diagonal(corr, 1)
+        corr = pd.DataFrame(flat).corr().fillna(0).to_numpy(copy=True); np.fill_diagonal(corr, 1)
         variance = float(weights @ corr @ weights)
         dfm = min(1 / math.sqrt(variance), 2.5) if variance > 0 else 1.
-        activation = min(location + 1, t_count - 1)
+        activation = location + 1
+        if activation >= t_count:
+            continue
         scalar_steps[activation] = scalars; weight_steps[activation] = weights; dfm_steps[activation] = dfm
     equal = np.ones(rule_count) / rule_count
     scalars = pd.DataFrame(scalar_steps, index=index).ffill().fillna(1.0)
@@ -223,9 +257,12 @@ def signed_normalized(frame: pd.DataFrame) -> pd.DataFrame:
 
 def buffered_basket(percentiles: pd.DataFrame, fraction: float, buffer: float) -> pd.DataFrame:
     result = pd.DataFrame(0.0, index=percentiles.index, columns=percentiles.columns)
+    entrants = basket_rank_weights(percentiles, fraction)
     previous_long: set[str] = set(); previous_short: set[str] = set()
     for timestamp, row in percentiles.iterrows():
-        entrants_long = set(row[row >= 1 - fraction].index); entrants_short = set(row[row <= fraction].index)
+        selection = entrants.loc[timestamp]
+        entrants_long = set(selection[selection > 0].index)
+        entrants_short = set(selection[selection < 0].index)
         keep_long = {s for s in previous_long if pd.notna(row[s]) and row[s] >= 1 - fraction - buffer}
         keep_short = {s for s in previous_short if pd.notna(row[s]) and row[s] <= fraction + buffer}
         longs, shorts = entrants_long | keep_long, entrants_short | keep_short
@@ -235,24 +272,23 @@ def buffered_basket(percentiles: pd.DataFrame, fraction: float, buffer: float) -
     return result
 
 
-def fast_risk_unit(raw: pd.DataFrame, returns: pd.DataFrame, vol: pd.DataFrame, cap: float, lookback: int) -> pd.DataFrame:
-    x = np.nan_to_num(raw.to_numpy(float), nan=0); absolute = np.abs(x)
-    totals = absolute.sum(axis=1, keepdims=True); budgets = np.divide(absolute, totals, out=np.zeros_like(absolute), where=totals > 0)
-    active_count = (absolute > 0).sum(axis=1); effective = np.maximum(cap, np.divide(1., active_count, out=np.ones_like(active_count, float), where=active_count > 0))
-    result = np.zeros_like(budgets); free = absolute > 0; remaining = np.ones(len(raw))
-    for _ in range(raw.shape[1]):
-        denominator = (budgets * free).sum(axis=1)
-        proposal = np.divide(budgets, denominator[:, None], out=np.zeros_like(budgets), where=denominator[:, None] > 0) * remaining[:, None]
-        over = free & (proposal > effective[:, None] + 1e-12)
-        if not over.any(): result[free] = proposal[free]; break
-        result[over] = np.broadcast_to(effective[:, None], result.shape)[over]
-        free[over] = False; remaining = 1 - result.sum(axis=1)
-    risk_units = np.sign(x) * result
-    inverse = np.divide(risk_units, vol.to_numpy(float), out=np.zeros_like(risk_units), where=np.isfinite(vol.to_numpy(float)) & (vol.to_numpy(float) > 0))
-    preliminary = np.nansum(np.roll(inverse, 1, axis=0) * np.nan_to_num(returns.to_numpy(float)), axis=1); preliminary[0] = 0
-    predicted = pd.Series(preliminary, index=raw.index).rolling(lookback, min_periods=lookback).std().to_numpy() * np.sqrt(365)
-    unit = np.divide(inverse, predicted[:, None], out=np.zeros_like(inverse), where=np.isfinite(predicted[:, None]) & (predicted[:, None] > 0))
-    return pd.DataFrame(unit, index=raw.index, columns=raw.columns)
+def fast_risk_unit(raw: pd.DataFrame, returns: pd.DataFrame, vol: pd.DataFrame, cap: float, lookback: int,
+                   *, min_vol_floor: float = 0.0, dollar_neutral: bool = False,
+                   betas: pd.DataFrame | None = None, beta_neutral: bool = False,
+                   conviction_scaling: bool = False, tradable: pd.DataFrame | None = None,
+                   vol_estimator: str = "rolling") -> pd.DataFrame:
+    if vol_estimator not in {"rolling", "ewma_max", "ewma_cov"}:
+        raise ValueError(f"Unsupported volatility estimator: {vol_estimator}")
+    if vol_estimator == "ewma_max":
+        fast = returns.ewm(span=max(2, lookback // 3), adjust=False).std() * np.sqrt(365)
+        vol = np.maximum(vol, fast)
+    config = RiskConfig(annual_volatility_target=1.0, gross_leverage_cap=np.inf, single_ticker_risk_cap=cap)
+    return risk_target_weights(
+        raw, vol, config, asset_returns=returns, portfolio_volatility_lookback=lookback,
+        min_asset_volatility=min_vol_floor, dollar_neutral=dollar_neutral, beta_neutral=beta_neutral,
+        betas=betas, conviction_scaling=conviction_scaling, tradable=tradable,
+        vol_mode="ewma_cov" if vol_estimator == "ewma_cov" else "preliminary",
+    )
 
 
 def held_weights(targets: pd.DataFrame, frequency: str, activation: str) -> pd.DataFrame:
@@ -511,13 +547,14 @@ def main():
         raise FileNotFoundError("Run commission-rate archival before the complete study")
     commissions = pd.read_csv(commission_path).set_index("symbol")
     maker_rates = commissions["maker"].reindex(portfolio_symbols).fillna(.0002)
-    taker_rates = commissions["taker"].reindex(portfolio_symbols).fillna(.0004)
-    same_coeff, midnight_coeff = funding_coefficients(portfolio_prices, events)
+    taker_rates = commissions["taker"].reindex(portfolio_symbols).fillna(.0005)
     open_prices = pd.read_parquet(INPUTS / "portfolio_open_prices.parquet").reindex(index=portfolio_prices.index, columns=portfolio_symbols)
     if open_prices.notna().sum().lt(90).any():
         raise ValueError("Headline next-open study requires at least 90 daily open prices for every portfolio asset")
     models = base_models(fit_prices, portfolio_prices, open_prices)
-    close_returns = portfolio_prices.pct_change(fill_method=None).fillna(0)
+    same_coeff, midnight_coeff = funding_coefficients(portfolio_prices, events, open_prices=open_prices)
+    close_same, close_midnight = funding_coefficients(portfolio_prices, events)
+    close_returns = portfolio_prices.pct_change(fill_method=None)
     open_forward_returns = open_prices.shift(-1).div(open_prices).sub(1).fillna(0)
     close_forward_returns = portfolio_prices.shift(-1).div(portfolio_prices).sub(1).fillna(0)
     volatility_cache = {window: close_returns.rolling(window, min_periods=window).std() * np.sqrt(365) for window in VOL_WINDOWS}
@@ -573,7 +610,7 @@ def main():
                     if model_name in attribution_models:
                         attribution_store[model_name] = held
         default_frequency = "weekly" if model_config.get("rank_buffer", 0) else "daily"
-        split_metrics, *_ = evaluate(portfolio_prices, close_forward_returns, unit, .15, 1., default_frequency, "next_close", 1., 5., same_coeff, midnight_coeff, masks, maker_rates, taker_rates)
+        split_metrics, *_ = evaluate(portfolio_prices, close_forward_returns, unit, .15, 1., default_frequency, "next_close", 1., 5., close_same, close_midnight, masks, maker_rates, taker_rates)
         cfg = {**model_config, "model": model_name, "target_vol": .15, "gross_cap": 1., "ticker_risk_cap": .10,
                "rebalance": default_frequency, "activation": "next_close", "taker_share": 1., "slippage_bps": 5.,
                "return_convention": "next_close_close_to_close",

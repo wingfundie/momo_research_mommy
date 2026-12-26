@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 import pandas as pd
 
+from momo_bot.data_validation import infer_frequency
 import portfolio_strategy as cta
 import reoptimize_all as ro
 from momo_bot.config import settings
@@ -66,7 +67,7 @@ def _calibrate_momentum(args: argparse.Namespace) -> Dict[str, Any]:
         raise ValueError("Momentum price data is empty.")
 
     base_ewmac_factors = [(2, 8), (4, 16), (8, 32), (16, 64), (32, 128)]
-    data_frequency = "4h"
+    data_frequency = infer_frequency(price_frame.index)
     ewmac_factors = ro._resolve_ewmac_factors(
         base_ewmac_factors,
         span_mode=args.ewmac_span_mode,
@@ -78,7 +79,7 @@ def _calibrate_momentum(args: argparse.Namespace) -> Dict[str, Any]:
         oos_fraction=args.oos_fraction,
         oos_periods=args.oos_periods or None,
     )
-    train_frame = price_frame if split_ts is None else price_frame.loc[:split_ts].copy()
+    train_frame = price_frame if split_ts is None else price_frame.loc[price_frame.index < split_ts].copy()
 
     if args.ewmac_scalar_mode == "calibrated":
         ewmac_scalars = ro._calibrate_ewmac_scalars(
@@ -152,14 +153,14 @@ def _calibrate_breakout(args: argparse.Namespace) -> Dict[str, Any]:
         raise ValueError("Breakout price data is empty.")
 
     breakout_horizons = [10, 20, 40, 80, 160]
-    data_frequency = "1d"
+    data_frequency = infer_frequency(price_frame.index)
 
     split_ts, _ = ro._split_train_test_index(
         price_frame.index,
         oos_fraction=args.oos_fraction,
         oos_periods=args.oos_periods or None,
     )
-    train_frame = price_frame if split_ts is None else price_frame.loc[:split_ts].copy()
+    train_frame = price_frame if split_ts is None else price_frame.loc[price_frame.index < split_ts].copy()
 
     if args.breakout_scalar_mode == "calibrated":
         breakout_scalars = ro._calibrate_breakout_scalars(

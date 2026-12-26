@@ -96,11 +96,11 @@ def _window(frame, days: int | None):
 
 
 def _standalone_sharpe(snapshot: XSecSnapshot, days: int | None) -> pd.Series:
+    returns = snapshot.ticker_history["standalone_return"].unstack("symbol").replace([np.inf, -np.inf], np.nan)
     if days is None:
-        return snapshot.standalone_sr
-    returns = snapshot.ticker_history["standalone_return"].unstack("symbol")
+        return snapshot.standalone_sr.where(returns.count() >= 30)
     returns = _window(returns, days)
-    minimum = min(20, max(3, int(days * 0.5)))
+    minimum = 30
 
     def score(values: pd.Series) -> float:
         clean = values.replace([np.inf, -np.inf], np.nan).dropna()
@@ -347,11 +347,12 @@ def _portfolio_message(
         + [""]
         + _portfolio_side_lines(active, "SHORT")
     )
+    weights = active["target_weight"]
     stale_line = "⚠️ Latest stored snapshot · " if stale else ""
     message = (
         "<b>XSec20 · $100k target</b>\n"
-        f"{stale_line}Held L {state.long_exposure:.1%} · S {abs(state.short_exposure):.1%} · "
-        f"G {state.gross_exposure:.1%} · N {state.net_exposure:+.1%}\n"
+        f"{stale_line}Target L {weights.clip(lower=0).sum():.1%} · S {-weights.clip(upper=0).sum():.1%} · "
+        f"G {weights.abs().sum():.1%} · N {weights.sum():+.1%}\n"
         "$k and Qty are absolute sizes within each side\n"
         "Str −20…20 · Rk percentile · SR standalone Sharpe\n"
         f"<pre>{html.escape(body)}</pre>"

@@ -1,0 +1,110 @@
+{
+  "universe": "pit_universe_10m",
+  "books": {
+    "xs_only": [
+      "XS"
+    ],
+    "ts_sym_only": [
+      "TS_sym"
+    ],
+    "ts_asym_carry_only": [
+      "TS_asym_carry"
+    ],
+    "pairs_only": [
+      "Pairs"
+    ],
+    "pairs_ewmac_no28_reference": [
+      "Pairs_ref"
+    ],
+    "two_sleeve_xs_ts_sym": [
+      "XS",
+      "TS_sym"
+    ],
+    "two_sleeve_xs_ts_asym": [
+      "XS",
+      "TS_asym_carry"
+    ],
+    "three_sleeve_xs_ts_sym_pairs": [
+      "XS",
+      "TS_sym",
+      "Pairs"
+    ],
+    "three_sleeve_xs_ts_asym_pairs": [
+      "XS",
+      "TS_asym_carry",
+      "Pairs"
+    ]
+  },
+  "XS": [
+    "xsm_no28_equal4__dollar_neutral__carver_buffer_25pct",
+    "xsb_carver5__dollar_neutral__carver_buffer_25pct"
+  ],
+  "TS_sym": [
+    "ts_equal_vol60_buffered",
+    "bo_carver5_q_vol60_buffered"
+  ],
+  "TS_asym_carry": [
+    "ts_equal_vol60_buffered_short50_carry",
+    "bo_carver5_q_vol60_buffered_short50_carry"
+  ],
+  "pairs": [
+    "divergent_blend__dollar_neutral__buffer_25pct__no_carry",
+    "ewmac_no28__dollar_neutral__buffer_25pct__no_carry"
+  ],
+  "input_hashes": {
+    "crypto_momentum_research\\inputs_pit_v2\\pit_close_prices.parquet": "59b5a1ef0970d7f258832a3eb62f55eb19ee0512b7ada4d59362589a7048c189",
+    "crypto_momentum_research\\inputs_pit_v2\\pit_open_prices.parquet": "e9ce3ea1249c085a98e366a594ba5bc4cc32fee00fbc150ef465418fa5e4a135",
+    "crypto_momentum_research\\inputs_pit_v2\\pit_funding_events.parquet": "5637eb3603c1d5977621e109ef1f860c7d53d67c4ae310f3945d2d08db8b1393",
+    "crypto_momentum_research\\inputs_pit_v2\\pit_commission_rates.csv": "e425db522204d5d79bfb3a44524c23eb93b4800eacd3a24a001f890e7960f1cd",
+    "crypto_momentum_research\\inputs_pit_v2\\pit_universe_10m.parquet": "f42367e28ea113f53a29ff6446c8962ac1f2a70364e5ffd40c23642c2253cefe",
+    "cross_sectional_trend_v2\\pit_universe_10m_weights.npz": "f9f210f8f5eba18737f6fa2ad98801fe5b58b89a22a357631b2792d536857667",
+    "production_like_walkforward_v2\\pit_universe_10m_weights.npz": "9443be8c2986cd61bae3530f211d9c554d9d60756f6a179a695a126a4684ee6d",
+    "pairs_momentum_v1\\daily_leg_weights.parquet": "d239da7db5253e9d275330653daebf36e70afffdf6e5608a245ed11b2a7294fc",
+    "pairs_momentum_v1\\daily_portfolio_state.parquet": "a8013b06d19dfdb4796f2b94a94c5ce99e325d0f3a2b685b7d913806451c69a0"
+  },
+  "selection_uses_holdout_metrics": false,
+  "trials": 9,
+  "funding_non_zero_pre_2023_10_31": true,
+  "benchmark": "BTC unlevered price return, no perpetual costs or funding",
+  "allocation": "50:50 inside XS and TS, equal standalone volatility across sleeves",
+  "naive": "same allocations, sum of separate sleeve returns before crossing trades",
+  "cutoff": "2026-12-21",
+  "regimes": {
+    "full_2022_2026": [
+      "2022-01-01",
+      "2026-12-20"
+    ],
+    "pre_val_2022_2023": [
+      "2022-01-01",
+      "2023-12-31"
+    ],
+    "val_2024_2025": [
+      "2024-01-01",
+      "2025-12-31"
+    ],
+    "holdout_2026_sep": [
+      "2026-01-01",
+      "2026-09-20"
+    ],
+    "prosp_oos_sep_dec": [
+      "2026-09-21",
+      "2026-12-20"
+    ]
+  },
+  "slippage_bps": [
+    5,
+    10,
+    15,
+    25
+  ],
+  "target_vol": 0.15,
+  "gross_cap": 2,
+  "covariance": {
+    "span": 30,
+    "shrinkage": 0.25
+  },
+  "activation": "next_open",
+  "funding": "minute-rounded, midnight prior opening notional, otherwise same opening notional",
+  "terminal": "last close / open, exit at close, no cutoff realization",
+  "dsr_null": "annual Gaussian zero-SR null maximum, adjusted observed skew and kurtosis"
+}

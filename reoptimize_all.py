@@ -396,11 +396,11 @@ def _split_train_test_index(
     return split.first_oos_ts, split.oos_n
 
 
-def _deflated_sharpe(sr: float, n_trials: int, n_obs: int) -> float:
+def _deflated_sharpe(sr: float, n_trials: int, n_obs: int, periods_per_year: float = 365.0) -> float:
     """Compute a deflated Sharpe adjustment for multiple testing."""
     if not np.isfinite(sr) or n_trials <= 1 or n_obs <= 1:
         return float("nan")
-    sr_std = np.sqrt((1.0 + 0.5 * sr ** 2) / max(1, n_obs - 1))
+    sr_std = np.sqrt((periods_per_year + 0.5 * sr ** 2) / max(1, n_obs - 1))
     if sr_std <= 0 or not np.isfinite(sr_std):
         return float("nan")
     threshold = norm.ppf(1.0 - (1.0 / n_trials))
@@ -439,7 +439,7 @@ def _compute_metrics(returns: pd.Series, freq: str, *, n_trials: int | None = No
     skew = returns.skew()
     deflated_sharpe = float("nan")
     if n_trials is not None and pd.notnull(sharpe):
-        deflated_sharpe = _deflated_sharpe(float(sharpe), int(n_trials), len(returns))
+        deflated_sharpe = _deflated_sharpe(float(sharpe), int(n_trials), len(returns), periods_per_year)
     return {
         "sharpe": float(sharpe) if pd.notnull(sharpe) else float("nan"),
         "cagr": float(cagr),

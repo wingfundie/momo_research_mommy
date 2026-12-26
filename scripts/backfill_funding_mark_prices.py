@@ -20,8 +20,8 @@ from momo_bot.exchange import get_binance_client
 
 
 ENDPOINT = "GET /fapi/v1/markPriceKlines"
-INTERVAL = "8h"
-SEGMENT_DAYS = 199
+INTERVAL = "1h"
+SEGMENT_DAYS = 40  # 961 inclusive hourly bars fit the 1000-row endpoint limit.
 
 
 def parse_mark_klines(rows: list[list]) -> pd.Series:
@@ -51,7 +51,7 @@ def fetch_symbol_marks(client, symbol: str, start: pd.Timestamp, end: pd.Timesta
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Backfill missing Binance funding-event mark prices from 8h mark-price klines.")
+    parser = argparse.ArgumentParser(description="Backfill missing Binance funding-event mark prices from 1h mark-price klines.")
     parser.add_argument(
         "--funding", type=Path,
         default=ROOT / "data_store/crypto_momentum_research/inputs/funding_events.parquet",
@@ -61,6 +61,7 @@ def main() -> None:
     funding = pd.read_parquet(args.funding)
     funding["funding_time"] = pd.to_datetime(funding["funding_time"], utc=True)
     funding["mark_price"] = pd.to_numeric(funding["mark_price"], errors="coerce")
+    funding["mark_price"] = funding.mark_price.where(funding.mark_price.gt(0))
     if "mark_price_source" not in funding:
         funding["mark_price_source"] = np.where(
             funding.mark_price.notna(), "binance_funding_history", None
@@ -72,10 +73,10 @@ def main() -> None:
         indices = missing.index
         # Binance funding timestamps can be a few milliseconds after the nominal
         # 00:00/08:00/16:00 boundary. They refer to the same settlement event.
-        mapped = missing.funding_time.dt.floor(INTERVAL).map(marks)
-        resolved = mapped.notna()
+        mapped = missing.funding_time.dt.floor("h").map(marks)
+        resolved = mapped.notna() & mapped.gt(0)
         funding.loc[indices[resolved], "mark_price"] = mapped[resolved].to_numpy(float)
-        funding.loc[indices[resolved], "mark_price_source"] = "binance_mark_price_kline_8h_open"
+        funding.loc[indices[resolved], "mark_price_source"] = "binance_mark_price_kline_1h_open"
         records.append({
             "symbol": symbol, "requested": int(len(missing)), "resolved": int(resolved.sum()),
             "unresolved": int((~resolved).sum()), "first_event": missing.funding_time.min().isoformat(),
@@ -92,7 +93,7 @@ def main() -> None:
     ]
     manifest = {
         "retrieved_at": pd.Timestamp.now(tz="UTC").isoformat(), "endpoint": ENDPOINT,
-        "interval": INTERVAL, "price_field": "8h_kline_open_at_funding_timestamp",
+        "interval": INTERVAL, "price_field": "1h_kline_open_at_funding_timestamp",
         "source_url": "https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price-Kline-Candlestick-Data",
         "events": int(len(funding)), "finite_mark_prices": int(funding.mark_price.notna().sum()),
         "unresolved_pre_eligibility": int(len(unresolved)),

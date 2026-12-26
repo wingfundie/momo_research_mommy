@@ -1,0 +1,232 @@
+> python scripts/execute_cross_sectional_v2.py
+pit_universe_10m 2022 ['xsb_mid3__beta_neutral__daily_unbuffered', 'xsb_carver5__beta_neutral__daily_unbuffered', 'xsm_equal_all5__beta_neutral__target_ema_5d'] 0.8972460308339263
+pit_universe_10m 2023 ['xsb_mid3__beta_neutral__carver_buffer_25pct', 'xsb_carver5__dollar_neutral__carver_buffer_25pct', 'xsm_slow3__dollar_neutral__target_ema_5d'] 0.8950747600702127
+pit_universe_10m 2024 ['xsb_carver5__dollar_neutral__carver_buffer_25pct', 'xsb_mid3__dollar_neutral__carver_buffer_25pct', 'xsm_slow3__dollar_neutral__target_ema_5d'] 0.8970763393605753
+pit_universe_10m 2025 ['xsm_slow3__dollar_neutral__target_ema_5d', 'xsb_carver5__dollar_neutral__daily_unbuffered', 'xsm_equal_all5__beta_neutral__target_ema_5d'] 0.8978998510965825
+pit_universe_10m 2026 ['xsm_equal_all5__beta_neutral__carver_buffer_25pct', 'xsm_no28_equal4__dollar_neutral__carver_buffer_25pct', 'xsb_mid3__beta_neutral__carver_buffer_25pct'] 0.8962579061459082
+repaired_static 2022 ['xsb_mid3__dollar_neutral__carver_buffer_25pct', 'xsb_carver5__dollar_neutral__daily_unbuffered', 'xsm_equal_all5__dollar_neutral__target_ema_5d'] 0.8732621960592701
+repaired_static 2023 ['xsb_carver5__dollar_neutral__daily_unbuffered', 'xsb_mid3__dollar_neutral__carver_buffer_25pct', 'xsm_equal_all5__dollar_neutral__carver_buffer_25pct'] 0.8928550950513785
+repaired_static 2024 ['xsb_carver5__dollar_neutral__carver_buffer_25pct', 'xsb_mid3__dollar_neutral__carver_buffer_25pct', 'xsm_no28_equal4__dollar_neutral__carver_buffer_25pct'] 0.8876332781782209
+repaired_static 2025 ['xsb_carver5__beta_neutral__daily_unbuffered', 'xsm_equal_all5__dollar_neutral__target_ema_5d', 'xsm_slow3__beta_neutral__daily_unbuffered'] 0.8854664164255758
+repaired_static 2026 ['xsm_equal_all5__beta_neutral__daily_unbuffered', 'xsb_mid3__beta_neutral__daily_unbuffered', 'xsm_ic20_all5__dollar_neutral__daily_unbuffered'] 0.8937548055535692
+python : C:\Users\HomePC\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-pac
+kages\Python311\site-packages\numpy\lib\format.py:383: UserWarning: metadata on a dtype is not saved to an npy/npz. 
+Use another format (such as pickle) to store it.
+At line:2 char:1
++ python scripts/execute_cross_sectional_v2.py 2>&1 | Tee-Object -FileP ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\HomePC...e) to store it.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  d['descr'] = dtype_to_descr(array.dtype)
+[exit 0]
+
+> python scripts/execute_pairs_momentum_study.py --inputs-dir data_store/crypto_momentum_research/inputs --out-dir data_store/crypto_momentum_research/pairs_momentum_v1
+dollar_neutral PASS | HYPE first held 2025-07-31 | turnover 14.301212 < 18.232730 | max abs net 0 | exact prefix through 2026-01-11
+beta_neutral PASS | HYPE first held 2025-10-29 | turnover 10.303479 < 13.452993 | max abs net 0.0366197 | exact prefix through 2026-01-11
+[exit 0]
+
+> python scripts/execute_multi_sleeve_v2.py
+[exit 0]
+
+> python scripts/rebuild_pit_research_inputs.py --verify
+{
+  "canonical_invalid_marks": 0,
+  "pit_invalid_marks": 0,
+  "canonical_missing_opens": 0,
+  "pit_missing_opens": 0,
+  "pit_missing_volume": 0,
+  "pit_10m_missing_member_opens": 0,
+  "pit_1m_missing_member_opens": 0,
+  "excluded_member_days_10m": 0,
+  "excluded_member_days_1m": 0,
+  "static_missing_cutoff_funding": 0,
+  "static_missing_cutoff_prices": 0,
+  "pit_10m_uncovered_funding_days": 0,
+  "pit_1m_uncovered_funding_days": 0,
+  "HUSDT_gap": 0.00011415525114144565,
+  "key_member_days": {
+    "LUNAUSDT": 377,
+    "FTTUSDT": 0,
+    "FTMUSDT": 1436,
+    "MATICUSDT": 1312,
+    "WAVESUSDT": 1289,
+    "OMGUSDT": 1005,
+    "EOSUSDT": 1847,
+    "RENUSDT": 912,
+    "OCEANUSDT": 1151,
+    "AGIXUSDT": 331,
+    "RNDRUSDT": 412
+  },
+  "min_eligible_rank": {
+    "LUNAUSDT": 3,
+    "FTTUSDT": 92,
+    "FTMUSDT": 3,
+    "MATICUSDT": 4,
+    "WAVESUSDT": 8,
+    "OMGUSDT": 12,
+    "EOSUSDT": 6,
+    "RENUSDT": 36,
+    "OCEANUSDT": 18,
+    "AGIXUSDT": 33,
+    "RNDRUSDT": 7
+  },
+  "rule_consistent_exclusions": [
+    "FTTUSDT"
+  ],
+  "failed_membership_checks": [],
+  "continuous": {
+    "BTCUSDT": {
+      "price_days": 2662,
+      "funding_days": 2660,
+      "events": 7979,
+      "first_funding": "2019-09-10 08:00:00",
+      "last_funding": "2026-12-21 16:00:00",
+      "daily_coverage_pct": 100
+    },
+    "ETHUSDT": {
+      "price_days": 2582,
+      "funding_days": 2582,
+      "events": 7745,
+      "first_funding": "2019-11-27 08:00:00",
+      "last_funding": "2026-12-21 16:00:00",
+      "daily_coverage_pct": 100
+    },
+    "SOLUSDT": {
+      "price_days": 2290,
+      "funding_days": 2290,
+      "events": 6945,
+      "first_funding": "2020-09-14 00:00:00",
+      "last_funding": "2026-12-21 16:00:00",
+      "daily_coverage_pct": 100
+    },
+    "XRPUSDT": {
+      "price_days": 2542,
+      "funding_days": 2542,
+      "events": 7625,
+      "first_funding": "2020-01-06 08:00:00",
+      "last_funding": "2026-12-21 16:00:00",
+      "daily_coverage_pct": 100
+    },
+    "HYPEUSDT": {
+      "price_days": 571,
+      "funding_days": 571,
+      "events": 3422,
+      "first_funding": "2025-05-30 12:00:00",
+      "last_funding": "2026-12-21 20:00:00",
+      "daily_coverage_pct": 100
+    },
+    "ZECUSDT": {
+      "price_days": 2512,
+      "funding_days": 2512,
+      "events": 7536,
+      "first_funding": "2020-02-05 00:00:00",
+      "last_funding": "2026-12-21 16:00:00",
+      "daily_coverage_pct": 100
+    }
+  },
+  "canonical_events": 483204,
+  "pit_events": 2831380,
+  "canonical_open_symbols": 101,
+  "static_members": 100,
+  "grass_first_open": "2024-11-08",
+  "pit_symbols": 687,
+  "delisted_symbols": 170,
+  "member_days_10m": 215073,
+  "member_days_1m": 219019
+}
+{
+  "2021": {
+    "days": 365,
+    "pit_universe_10m": 5.374818837055367,
+    "static_top100_fdv": 6.52913161477237,
+    "pit_minus_static_pp": -115.43127777170037
+  },
+  "2022": {
+    "days": 365,
+    "pit_universe_10m": -0.8120779764209003,
+    "static_top100_fdv": -0.7266695265488933,
+    "pit_minus_static_pp": -8.540844987200702
+  },
+  "2023": {
+    "days": 365,
+    "pit_universe_10m": 1.0572058061584917,
+    "static_top100_fdv": 1.4337550899440226,
+    "pit_minus_static_pp": -37.65492837855309
+  },
+  "2024": {
+    "days": 366,
+    "pit_universe_10m": 0.06236265166806576,
+    "static_top100_fdv": 0.7276201132002296,
+    "pit_minus_static_pp": -66.52574615321637
+  },
+  "2025": {
+    "days": 365,
+    "pit_universe_10m": -0.7357232041478461,
+    "static_top100_fdv": -0.4433030706166401,
+    "pit_minus_static_pp": -29.242013353120598
+  },
+  "2026": {
+    "days": 355,
+    "pit_universe_10m": -0.5248996855747765,
+    "static_top100_fdv": -0.0060293327717249046,
+    "pit_minus_static_pp": -51.88703528030516
+  }
+}
+[exit 0]
+
+> python scripts/validate_phase5.py
+cross_sectional_trend_v2 folds=10, max training corr 0.8978998510965825 min active 27 terminal exits (book-days) 933
+Price and turnover replay PASS cross_sectional_trend_v2 pit_universe_10m
+Price and turnover replay PASS cross_sectional_trend_v2 repaired_static
+XS IC20 prefix PASS through 2024-12-31 removed 191 max abs diff 0.0 terminal labels 474 available by last refit 473 LUNA 20
+XS max abs net 2.636779683484747e-16 max abs beta 5.689893001203927e-16
+PASS cross_sectional_trend_v2 files=10 headlines=72 nonfinite_SR=0 early_funded_rows=52104 cutoff_NaNs=78
+production_like_walkforward_v2 folds=10, max training corr 0.8988496505754613 min active 1 terminal exits (book-days) 2152
+Price and turnover replay PASS production_like_walkforward_v2 pit_universe_10m
+Price and turnover replay PASS production_like_walkforward_v2 repaired_static
+PASS production_like_walkforward_v2 files=11 headlines=184 nonfinite_SR=0 early_funded_rows=126276 cutoff_NaNs=190
+Pairs raw beta PASS spec-days 95832 max abs residual 2.220446049250313e-16 max per pair 0.0
+Pairs 72 x 4, five pairs, first HYPE 2025-07-30 00:00:00+00:00 max abs net 0.0 BTC cost reconciliation PASS
+PASS pairs_momentum_v1 files=9 headlines=72 nonfinite_SR=0 early_funded_rows=48096 cutoff_NaNs=72
+Multi-sleeve input hashes PASS 12
+Price and turnover replay PASS multi_sleeve_v2 pit_universe_10m
+PASS multi_sleeve_v2 files=6 headlines=10 nonfinite_SR=0 early_funded_rows=6012 cutoff_NaNs=10
+[exit 0]
+
+> @'
+import json
+import pandas as pd
+from scripts.refresh_xsec20_snapshot import _funding_complete, INPUTS
+funding = pd.read_parquet(INPUTS / "funding_events.parquet")
+intervals = json.loads((INPUTS / "refresh_coverage.json").read_text())["funding_interval_hours"]
+assert len(intervals) == 100
+for day in ("2026-12-20", "2026-12-21"):
+    failed = [s for s, interval in intervals.items() if not _funding_complete(funding, s, pd.Timestamp(day), interval)]
+    print(f"{day}: {len(failed)}/100 failures {failed}",flush=True)
+    assert not failed
+'@ | python -
+2026-12-20: 0/100 failures []
+2026-12-21: 0/100 failures []
+[exit 0]
+
+> python -m pytest -q
+........................................................................ [ 30%]
+........................................................................ [ 61%]
+........................................................................ [ 92%]
+.................                                                        [100%]
+============================== warnings summary ===============================
+..\..\..\..\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\binance\ws\websocket_api.py:4
+..\..\..\..\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\binance\ws\websocket_api.py:4
+  C:\Users\HomePC\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\binance\ws\websocket_api.py:4: DeprecationWarning:
+  
+  websockets.WebSocketClientProtocol is deprecated
+
+..\..\..\..\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\websockets\legacy\__init__.py:6
+  C:\Users\HomePC\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\websockets\legacy\__init__.py:6: DeprecationWarning:
+  
+  websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+233 passed, 3 warnings in 205.44s (0:03:25)
+[exit 0]

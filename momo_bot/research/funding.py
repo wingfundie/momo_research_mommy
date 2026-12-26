@@ -74,18 +74,18 @@ def settle_funding_events(
 ) -> list[FundingEvent]:
     """Settle each event against the last position strictly before its timestamp."""
     positions = positions.sort_index().astype(float)
-    pos_times = pd.DatetimeIndex(positions.index)
+    pos_times = pd.to_datetime(positions.index, utc=True)
     events: list[FundingEvent] = []
     for row in funding.sort_values("funding_time").itertuples():
-        time = pd.Timestamp(row.funding_time)
-        location = pos_times.searchsorted(time, side="left") - 1
+        time = pd.Timestamp(row.funding_time).round("min")
+        location = pos_times.searchsorted(pd.to_datetime(time, utc=True), side="left") - 1
         if location < 0:
             if strict:
                 raise ValueError(f"No pre-event position for {row.symbol} at {time}")
             quantity = 0.0
         else:
             quantity = float(positions.iloc[location])
-        if not np.isfinite(row.mark_price):
+        if pd.isna(row.mark_price) or not np.isfinite(row.mark_price) or float(row.mark_price) <= 0:
             raise ValueError(f"Missing funding mark price for {row.symbol} at {time}")
         cost = quantity * float(row.mark_price) * float(row.funding_rate)
         events.append(FundingEvent(
@@ -98,11 +98,14 @@ def settle_funding_events(
 
 def require_funding_coverage(funding: pd.DataFrame, required_symbols: Iterable[str], start, end) -> None:
     start, end = pd.to_datetime(start, utc=True), pd.to_datetime(end, utc=True)
-    event_times = pd.to_datetime(funding["funding_time"], utc=True)
+    event_times = pd.to_datetime(funding["funding_time"], utc=True).dt.round("min")
     missing = []
     for symbol in sorted(set(required_symbols)):
-        subset = funding[(funding["symbol"] == symbol) & event_times.between(start, end)]
-        if subset.empty:
+        times = event_times[(funding["symbol"] == symbol) & event_times.between(start, end)].drop_duplicates()
+        gaps = pd.DatetimeIndex([start, *times, end]).sort_values().to_series().diff()
+        if times.empty or ((end - start).days >= 3 and (
+            len(times) < (end - start).days or gaps.max() > pd.Timedelta(days=3)
+        )):
             missing.append(symbol)
     if missing:
         raise ValueError(f"Missing required funding history for: {', '.join(missing)}")
@@ -152,9 +155,12 @@ def reconcile_actual_funding(
     modeled = pd.DataFrame([asdict(event) for event in model_events])
     output: list[ActualFundingRecord] = []
     for row in actual.itertuples():
-        candidates = modeled[(modeled["symbol"] == row.symbol) &
-                             (pd.to_datetime(modeled["funding_time"], utc=True) == pd.Timestamp(row.timestamp))]
-        candidate = candidates.iloc[0] if not candidates.empty else None
+        candidate = None
+        if not modeled.empty:
+            delta = (pd.to_datetime(modeled["funding_time"], utc=True) - pd.to_datetime(row.timestamp, utc=True)).abs()
+            matches = delta[(modeled["symbol"] == row.symbol) & delta.le(pd.Timedelta(seconds=60))]
+            if not matches.empty:
+                candidate = modeled.loc[matches.idxmin()]
         model_notional = 0.0 if candidate is None else abs(float(candidate["position_quantity"] * candidate["mark_price"]))
         account_notional = model_notional if actual_notional is None else abs(float(actual_notional.get(row.transaction_id, 0.0)))
         sign_agrees = candidate is not None and np.sign(float(row.income_usd)) == np.sign(float(candidate["funding_cashflow_usd"]))
@@ -169,6 +175,11 @@ def reconcile_actual_funding(
     return output
 
 
-def expected_funding(position_notional: float, current_rate: float, settlements_next_24h: int = 3) -> tuple[float, float]:
+def expected_funding(position_notional: float, current_rate: float, settlements_next_24h: int = 3,
+                     funding_interval_hours: int | None = None) -> tuple[float, float]:
+    if funding_interval_hours is not None:
+        if funding_interval_hours <= 0:
+            raise ValueError("Funding interval must be positive")
+        settlements_next_24h = round(24 / funding_interval_hours)
     next_cashflow = -float(position_notional) * float(current_rate)
     return next_cashflow, next_cashflow * int(settlements_next_24h)

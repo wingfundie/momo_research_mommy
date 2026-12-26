@@ -17,7 +17,8 @@ from .portfolio import SimulationResult, risk_target_weights, simulate_portfolio
 from .signals import (
     basket_rank_weights,
     breakout_forecast,
-    combine_forecasts,
+    pooled_forecast_scalars,
+    equal_rule_weights,
     continuous_rank_weights,
     cross_sectional_percentiles,
     expanding_refit_weights,
@@ -35,19 +36,59 @@ def config_hash(value) -> str:
     return hashlib.sha256(json.dumps(asdict(value), sort_keys=True, default=str).encode()).hexdigest()
 
 
-def build_time_series_forecasts(prices: pd.DataFrame, signal: SignalConfig) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
-    components = {symbol: rule_forecasts(prices[symbol], signal) for symbol in prices}
-    weights = expanding_refit_weights(prices, components, signal)
+def _calibrated_forecasts(prices, signal, mode, per_ticker_weights=None):
+    if prices.empty:
+        return prices.copy(), {}
+    raw = {symbol: rule_forecasts(prices[symbol], replace(signal, forecast_cap=np.inf)) for symbol in prices}
+    rules = next(iter(raw.values())).columns
+    equal = equal_rule_weights(rules)
+    schedule = {"quarterly": "QS", "semiannual": "2QS", "annual": "YS", "frozen": "YS"}
+    dates = pd.date_range(prices.index.min(), prices.index.max(), freq=schedule[signal.refit_schedule])
+    scalars = pd.DataFrame(np.nan, index=prices.index, columns=rules)
+    correlations = np.ones((len(prices), len(rules), len(rules)))
+    cap = signal.forecast_cap
+    for date in dates:
+        cutoff = prices.index.searchsorted(date)
+        activation = prices.index.searchsorted(date, side="right")
+        if cutoff < max(1, signal.minimum_training_days) or activation == len(prices):
+            continue
+        history = {name: frame.iloc[:cutoff] for name, frame in raw.items()}
+        scalar = pooled_forecast_scalars(history)
+        scalars.iloc[activation] = scalar
+        pooled = pd.concat(list(history.values())).mul(scalar).clip(-cap, cap)
+        corr = pooled.corr().fillna(0).to_numpy(copy=True)
+        np.fill_diagonal(corr, 1)
+        correlations[activation:] = corr
+        if signal.refit_schedule == "frozen":
+            break
+    scalars = scalars.ffill().fillna(1.0)
+    components = {name: (frame * scalars).clip(-cap, cap) for name, frame in raw.items()}
+    if mode == "pooled":
+        pooled_weights = expanding_refit_weights(prices, components, signal).reindex(prices.index).ffill()
     final = pd.DataFrame(index=prices.index, columns=prices.columns, dtype=float)
-    for symbol, rules in components.items():
-        if weights.empty:
-            final[symbol] = combine_forecasts(rules, cap=signal.forecast_cap)
+    for symbol, frame in components.items():
+        if mode == "pooled":
+            weights = pooled_weights
+        elif mode == "equal":
+            weights = equal
+        elif mode == "per_ticker_optuna":
+            if per_ticker_weights is None or symbol not in per_ticker_weights:
+                raise ValueError(f"Missing legacy per-ticker weights for {symbol}")
+            weights = per_ticker_weights[symbol].reindex(rules)
+            if weights.isna().any():
+                raise ValueError("Missing rule weights")
         else:
-            aligned = weights.reindex(rules.index).ffill()
-            numerator = (rules * aligned).sum(axis=1, min_count=1)
-            denominator = rules.notna().mul(aligned).sum(axis=1).replace(0.0, np.nan)
-            final[symbol] = (numerator / denominator).clip(-signal.forecast_cap, signal.forecast_cap)
+            raise ValueError(f"Unknown reference mode: {mode}")
+        active = frame.notna().mul(weights)
+        active = active.div(active.sum(axis=1).replace(0, np.nan), axis=0)
+        variance = np.einsum("ti,tij,tj->t", active, correlations, active)
+        fdm = np.divide(1, np.sqrt(variance.clip(min=0)), out=np.ones_like(variance), where=variance > 0)
+        final[symbol] = ((frame * active).sum(axis=1, min_count=1) * fdm.clip(max=2.5)).clip(-cap, cap)
     return final, components
+
+
+def build_time_series_forecasts(prices: pd.DataFrame, signal: SignalConfig) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
+    return _calibrated_forecasts(prices, signal, "pooled")
 
 
 def build_reference_forecasts(
@@ -57,22 +98,7 @@ def build_reference_forecasts(
     mode: str,
     per_ticker_weights: dict[str, pd.Series] | None = None,
 ) -> pd.DataFrame:
-    """Comparable equal, pooled and legacy per-ticker forecast models."""
-    components = {symbol: rule_forecasts(prices[symbol], signal) for symbol in prices}
-    if mode == "pooled":
-        return build_time_series_forecasts(prices, signal)[0]
-    output = pd.DataFrame(index=prices.index, columns=prices.columns, dtype=float)
-    for symbol, frame in components.items():
-        if mode == "equal":
-            weights = None
-        elif mode == "per_ticker_optuna":
-            if per_ticker_weights is None or symbol not in per_ticker_weights:
-                raise ValueError(f"Missing legacy per-ticker weights for {symbol}")
-            weights = per_ticker_weights[symbol]
-        else:
-            raise ValueError(f"Unknown reference mode: {mode}")
-        output[symbol] = combine_forecasts(frame, weights, cap=signal.forecast_cap)
-    return output
+    return _calibrated_forecasts(prices, signal, mode, per_ticker_weights)[0]
 
 
 def construct_sleeve(
@@ -122,7 +148,8 @@ def run_research(
     forecasts, components = build_time_series_forecasts(prices, config.signal)
     targets = construct_sleeve(forecasts, prices, config.risk, sleeve=sleeve, membership=membership,
                                volatility_lookback=config.signal.volatility_lookback)
-    result = simulate_portfolio(prices, targets, config.risk, funding_cashflows_usd=funding_cashflows_usd)
+    result = simulate_portfolio(prices, targets, config.risk, funding_cashflows_usd=funding_cashflows_usd,
+                                tradable=membership)
     hashes = {"prices": frame_hash(prices), "membership": frame_hash(membership) if membership is not None else "none",
               "funding": frame_hash(funding_cashflows_usd) if funding_cashflows_usd is not None else funding_mode}
     deterministic_manifest = {

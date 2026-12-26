@@ -192,7 +192,14 @@ def round_numeric(df, decimal_places=2):
 def gen_ls_frame(open_positions, posit_frame = False):
     print('RUNNING EXPO...........')
     # Getting all positions
-    positions_df = pd.DataFrame(open_positions)
+    positions_df = pd.DataFrame(open_positions, columns=[
+        'symbol', 'positionSide', 'positionAmt', 'notional', 'unRealizedProfit',
+    ])
+    one_way = positions_df['positionSide'].eq('BOTH')
+    amount = pd.to_numeric(positions_df['positionAmt'], errors='coerce')
+    positions_df.loc[one_way & amount.gt(0), 'positionSide'] = 'LONG'
+    positions_df.loc[one_way & amount.lt(0), 'positionSide'] = 'SHORT'
+    positions_df = positions_df.loc[~positions_df['positionSide'].eq('BOTH')]
     positions_df = positions_df.apply(
         lambda col: pd.to_numeric(col) if col.dtype == object and pd.to_numeric(col, errors='coerce').notna().all() else col
     )
