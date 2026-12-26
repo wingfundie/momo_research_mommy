@@ -4,6 +4,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+CANONICAL_BTC_PAIRS: tuple[tuple[str, str], ...] = (
+    ("ETHUSDT", "BTCUSDT"), ("SOLUSDT", "BTCUSDT"), ("XRPUSDT", "BTCUSDT"),
+    ("HYPEUSDT", "BTCUSDT"), ("ZECUSDT", "BTCUSDT"),
+)
 EWMAC_RULES: tuple[tuple[int, int], ...] = ((2, 8), (4, 16), (8, 32), (16, 64), (32, 128))
 CARVER_BREAKOUT_HORIZONS: tuple[int, ...] = (10, 20, 40, 80, 160)
 CARVER_BREAKOUT_SCALARS: tuple[tuple[int, float], ...] = (
@@ -65,8 +69,14 @@ class RiskConfig:
     activation: str = "next_open"
     taker_share: float = 1.0
     maker_fee: float = 0.0002
-    taker_fee: float = 0.0004
+    taker_fee: float = 0.0005
     slippage_bps: float = 5.0
+    min_asset_volatility: float = 0.0
+    trade_buffer_width: float = 0.0
+    target_ema_span: int = 1
+    dollar_neutral_after_vol: bool = False
+    beta_neutral_after_vol: bool = False
+    conviction_scaling: bool = False
 
 
 @dataclass(frozen=True)

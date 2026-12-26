@@ -27,7 +27,7 @@ def get_signal(
         raise Exception("If you don't provide a series of trades or positions, I need a forecast")
 
     forecast = forecast * instrument_multiplier
-    return forecast.apply(lambda x: (x if ((x < 20) & (x > -20)) else (-20 if x < -20 else 20)))
+    return forecast.clip(-20.0, 20.0)
 
 
 def calc_breakout_forecast(

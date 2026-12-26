@@ -1,0 +1,2071 @@
+{
+  "regimes": {
+    "full_2022_2026": [
+      "2022-01-01",
+      "2026-12-20"
+    ],
+    "pre_val_2022_2023": [
+      "2022-01-01",
+      "2023-12-31"
+    ],
+    "val_2024_2025": [
+      "2024-01-01",
+      "2025-12-31"
+    ],
+    "holdout_2026_sep": [
+      "2026-01-01",
+      "2026-09-20"
+    ],
+    "prosp_oos_sep_dec": [
+      "2026-09-21",
+      "2026-12-20"
+    ]
+  },
+  "trials": 72,
+  "funding_non_zero_pre_2023_10_31": true,
+  "version": "pairs_momentum_v1",
+  "cutoff": "2026-12-21T00:00:00+00:00",
+  "inputs": {
+    "close": {
+      "path": "C:\\Users\\HomePC\\Desktop\\acausal capital\\momentum_run\\momo_bot_local\\data_store\\crypto_research_prices_1d.pkl",
+      "sha256": "a96af975303b9200ddc427284940204a8fe8451f0471edc62a7059f503cd506b"
+    },
+    "open": {
+      "path": "C:\\Users\\HomePC\\Desktop\\acausal capital\\momentum_run\\momo_bot_local\\data_store\\crypto_momentum_research\\inputs\\portfolio_open_prices.parquet",
+      "sha256": "05fa249917ebe19edd1228c51f66e820d682a9e3d9dcfe84aaac3e37a586940a"
+    },
+    "funding": {
+      "path": "C:\\Users\\HomePC\\Desktop\\acausal capital\\momentum_run\\momo_bot_local\\data_store\\crypto_momentum_research\\inputs\\funding_events.parquet",
+      "sha256": "23cea838304c121e503bd7b79c34a3117fc24a16bc3d8d341afee978904bf34a"
+    },
+    "commissions": {
+      "path": "C:\\Users\\HomePC\\Desktop\\acausal capital\\momentum_run\\momo_bot_local\\data_store\\crypto_momentum_research\\inputs\\commission_rates.csv",
+      "sha256": "bfcac15f522ce0daa78ff24144ec583694d013f8ef955cdc5ce443b90a8dbc2b"
+    }
+  },
+  "pairs": [
+    {
+      "base": "ETHUSDT",
+      "quote": "BTCUSDT",
+      "name": "ETHBTC"
+    },
+    {
+      "base": "SOLUSDT",
+      "quote": "BTCUSDT",
+      "name": "SOLBTC"
+    },
+    {
+      "base": "XRPUSDT",
+      "quote": "BTCUSDT",
+      "name": "XRPBTC"
+    },
+    {
+      "base": "HYPEUSDT",
+      "quote": "BTCUSDT",
+      "name": "HYPEBTC"
+    },
+    {
+      "base": "ZECUSDT",
+      "quote": "BTCUSDT",
+      "name": "ZECBTC"
+    }
+  ],
+  "risk": {
+    "vol_window": 60,
+    "beta_lookback": 90,
+    "target_vol": 0.15,
+    "gross_cap": 2.0,
+    "pair_risk_cap": 0.35,
+    "taker_share": 1.0
+  },
+  "controls": {
+    "unbuffered": [
+      0.0,
+      1
+    ],
+    "buffer_25pct": [
+      0.25,
+      1
+    ],
+    "ema_5d": [
+      0.0,
+      5
+    ]
+  },
+  "families": [
+    "ewmac_all5",
+    "ewmac_no28",
+    "ewmac_mid",
+    "breakout_v2_all5",
+    "breakout_v2_mid",
+    "divergent_blend"
+  ],
+  "hedge_modes": [
+    "dollar_neutral",
+    "beta_neutral"
+  ],
+  "slippage_bps": [
+    5.0,
+    10.0,
+    15.0,
+    25.0
+  ],
+  "carry_modes": [
+    "no_carry",
+    "carry_filter"
+  ],
+  "activation": "next_open",
+  "active_pair_dates": {
+    "ewmac_all5__dollar_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__dollar_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__dollar_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-31T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__dollar_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-31T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__dollar_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__dollar_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__beta_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__beta_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__beta_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__beta_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__beta_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_all5__beta_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__dollar_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__dollar_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__dollar_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-31T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__dollar_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-31T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__dollar_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__dollar_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__beta_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__beta_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__beta_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-29T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__beta_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-29T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__beta_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_no28__beta_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__dollar_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__dollar_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__dollar_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-31T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__dollar_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-31T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__dollar_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__dollar_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__beta_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__beta_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__beta_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__beta_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__beta_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "ewmac_mid__beta_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__dollar_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__dollar_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__dollar_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-16T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__dollar_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-16T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__dollar_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__dollar_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__beta_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__beta_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__beta_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-29T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__beta_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-29T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__beta_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_all5__beta_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__dollar_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__dollar_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__dollar_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-16T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__dollar_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-16T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__dollar_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__dollar_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__beta_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__beta_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__beta_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__beta_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__beta_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "breakout_v2_mid__beta_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__dollar_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__dollar_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__dollar_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__dollar_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__dollar_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__dollar_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-01-26T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-01-27T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2020-11-13T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-11-14T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-03-06T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-03-07T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-07-29T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-07-30T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-04-05T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-06T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__beta_neutral__unbuffered__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__beta_neutral__unbuffered__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__beta_neutral__buffer_25pct__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-29T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__beta_neutral__buffer_25pct__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-29T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-07T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__beta_neutral__ema_5d__no_carry": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-12T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    },
+    "divergent_blend__beta_neutral__ema_5d__carry_filter": {
+      "ETHBTC": {
+        "first_eligible_close": "2020-04-25T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-04-26T00:00:00+00:00"
+      },
+      "SOLBTC": {
+        "first_eligible_close": "2021-02-11T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2021-02-20T00:00:00+00:00"
+      },
+      "XRPBTC": {
+        "first_eligible_close": "2020-06-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-06-05T00:00:00+00:00"
+      },
+      "HYPEBTC": {
+        "first_eligible_close": "2025-10-27T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2025-10-28T00:00:00+00:00"
+      },
+      "ZECBTC": {
+        "first_eligible_close": "2020-07-04T00:00:00+00:00",
+        "last_eligible_close": "2026-12-21T00:00:00+00:00",
+        "first_held_open": "2020-07-05T00:00:00+00:00"
+      }
+    }
+  },
+  "daily_slippage_bps": 5.0,
+  "buffer_basis": "forecast-10 base notional, drifted at execution open",
+  "carry": {
+    "lookback_days": 7,
+    "annual_threshold": 0.35,
+    "damp_factor": 0.5
+  }
+}

@@ -39,6 +39,7 @@ from scripts.execute_complete_crypto_study import (
     json_safe,
     load_full_price_panel,
     metrics,
+    pooled_pnl_scores,
     refit_indices,
 )
 from scripts.execute_full_crypto_study import funding_coefficients
@@ -108,19 +109,17 @@ def parameter_path(
         scaled = np.clip(history * scalars[None, None, :], -20, 20)
         if fit_weights:
             pnl = scaled[:-2] / 10.0 * returns[start + 2:location, :, None]
-            mean = np.nanmean(pnl, axis=0)
-            std = np.nanstd(pnl, axis=0, ddof=1)
-            scores = np.nanmedian(
-                np.maximum(np.divide(mean, std, out=np.zeros_like(mean), where=std > 0), 0), axis=0
-            )
+            scores = pooled_pnl_scores(pnl, len(history))
             fitted = scores / scores.sum() if scores.sum() > 0 else equal
             weights = capped_simplex((1 - shrink) * fitted + shrink * equal, weight_cap)
         else:
             weights = equal
         flat = scaled.reshape(-1, rule_count)
-        corr = pd.DataFrame(flat).corr().fillna(0).to_numpy()
+        corr = pd.DataFrame(flat).corr().fillna(0).to_numpy(copy=True)
         np.fill_diagonal(corr, 1.0)
-        activation = min(location + 1, t_count - 1)
+        activation = location + 1
+        if activation >= t_count:
+            continue
         scalar_steps[activation] = scalars
         weight_steps[activation] = weights
         corr_steps[activation] = corr
@@ -143,22 +142,29 @@ def eligibility_path(
     slippage_bps: float,
     risk_window: int,
     schedule: str,
+    turnover: tuple[float, ...] | None = None,
 ) -> tuple[np.ndarray, list[dict]]:
+    """turnover is round trips per 365 days for each horizon. The default is Carver's published table."""
     index = prices.index
-    rule_turnover = np.asarray([EXPECTED_TURNOVER[h] for h in HORIZONS])
+    if turnover is None:
+        turnover = np.asarray([EXPECTED_TURNOVER[h] for h in HORIZONS]) * (365.0 / 256.0)
+    rule_turnover = np.asarray(turnover, dtype=float)
+    elig_schedule = "quarterly" if schedule == "frozen" else schedule
     annual_vol = prices.pct_change(fill_method=None).rolling(risk_window, min_periods=risk_window).std() * np.sqrt(365)
     blended = maker * (1 - taker_share) + taker * taker_share + slippage_bps / 10_000.0
     steps = np.full((len(index), prices.shape[1], len(HORIZONS)), np.nan)
     records: list[dict] = []
-    for location in refit_indices(index, schedule):
+    for location in refit_indices(index, elig_schedule):
         source = max(location - 1, 0)
         vol = annual_vol.iloc[source].to_numpy(float)
         cost_rate = blended.reindex(prices.columns).to_numpy(float)
-        cost_sr = np.divide(cost_rate, vol, out=np.full_like(cost_rate, np.inf), where=np.isfinite(vol) & (vol > 0))
+        cost_sr = np.divide(2.0 * cost_rate, vol, out=np.full_like(cost_rate, np.inf), where=np.isfinite(vol) & (vol > 0))
         maximum = np.divide(COST_BUDGET_SR, cost_sr, out=np.zeros_like(cost_sr), where=np.isfinite(cost_sr) & (cost_sr > 0))
         maximum = np.where(cost_rate <= 0, np.inf, maximum)
         eligible = rule_turnover[None, :] <= maximum[:, None]
-        activation = min(location + 1, len(index) - 1)
+        activation = location + 1
+        if activation >= len(index):
+            continue
         steps[activation] = eligible.astype(float)
         for ticker_number, symbol in enumerate(prices.columns):
             for rule_number, horizon in enumerate(HORIZONS):
@@ -171,7 +177,7 @@ def eligibility_path(
                     "eligible": bool(eligible[ticker_number, rule_number]),
                     "reason": "within_cost_budget" if eligible[ticker_number, rule_number] else "exceeds_cost_budget",
                     "taker_share": taker_share, "slippage_bps": slippage_bps,
-                    "risk_window": risk_window, "refit_schedule": schedule,
+                    "risk_window": risk_window, "refit_schedule": elig_schedule,
                 })
     eligible = _step_path(steps, index, np.zeros((prices.shape[1], len(HORIZONS)))) > 0.5
     return eligible, records
@@ -274,11 +280,12 @@ def main() -> None:
         raise FileNotFoundError("commission archive is required")
     commissions = pd.read_csv(commission_path).set_index("symbol")
     maker = commissions["maker"].reindex(portfolio_symbols).fillna(0.0002)
-    taker = commissions["taker"].reindex(portfolio_symbols).fillna(0.0004)
-    same_coeff, midnight_coeff = funding_coefficients(portfolio_prices, events)
+    taker = commissions["taker"].reindex(portfolio_symbols).fillna(0.0005)
+    same_coeff, midnight_coeff = funding_coefficients(portfolio_prices, events, open_prices=open_prices)
+    close_same, close_midnight = funding_coefficients(portfolio_prices, events)
 
     fit_returns = fit_prices.pct_change(fill_method=None).to_numpy(float)
-    close_returns = portfolio_prices.pct_change(fill_method=None).fillna(0)
+    close_returns = portfolio_prices.pct_change(fill_method=None)
     open_forward_returns = open_prices.shift(-1).div(open_prices).sub(1).fillna(0)
     close_forward_returns = portfolio_prices.shift(-1).div(portfolio_prices).sub(1).fillna(0)
     volatility_cache = {
@@ -420,7 +427,7 @@ def main() -> None:
             steps = np.full_like(corr, np.nan)
             for location in refit_indices(fit_prices.index, "quarterly"):
                 flat = pair[:location].reshape(-1, 2)
-                value = pd.DataFrame(flat).corr().fillna(0).to_numpy(); np.fill_diagonal(value, 1)
+                value = pd.DataFrame(flat).corr().fillna(0).to_numpy(copy=True); np.fill_diagonal(value, 1)
                 steps[min(location + 1, len(pair) - 1)] = value
             corr = _step_path(steps, fit_prices.index, np.eye(2))
             weight = np.array([0.5, 0.5])
@@ -464,13 +471,13 @@ def main() -> None:
     signal_contract = {
         "horizons": list(HORIZONS),
         "forecast_scalars": FIXED_SCALARS,
-        "expected_annual_turnover": EXPECTED_TURNOVER,
+        "expected_annual_turnover": {h: v * 365 / 256 for h, v in EXPECTED_TURNOVER.items()},
         "smoothing": "ewma_h_over_4",
         "smoothing_divisor": 4,
         "component_cap": 20.0,
         "final_forecast_cap": 20.0,
         "cost_budget_sr": COST_BUDGET_SR,
-        "speed_filter_formula": "maximum_turnover=0.15/(one_way_cost_rate/annualized_volatility)",
+        "speed_filter_formula": "maximum_turnover=0.15/(2*one_way_cost_rate/annualized_volatility)",
         "perpetual_roll_cost": 0.0,
         "fdm_cap": FDM_CAP,
         "320_day_rule_excluded": True,
@@ -525,7 +532,7 @@ def main() -> None:
         )
         split, *_ = evaluate(
             portfolio_prices, close_forward_returns, unit, 0.15, 1.0, "daily", "next_close", 1.0, 5.0,
-            same_coeff, midnight_coeff, masks, maker, taker,
+            close_same, close_midnight, masks, maker, taker,
         )
         cfg = {**model.config, **signal_contract, "model": model.name, "methodology_version": METHODOLOGY_VERSION,
                "target_vol": 0.15,

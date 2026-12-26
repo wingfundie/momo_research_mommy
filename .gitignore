@@ -13,6 +13,16 @@ __pycache__/
 /reports/*
 !/reports/production_like_walkforward_v1/
 !/reports/production_like_walkforward_v1/**
+!/reports/crypto_momentum_comprehensive_report/
+!/reports/crypto_momentum_comprehensive_report/**
+!/reports/xsec20_turning_points/
+/reports/xsec20_turning_points/*
+!/reports/xsec20_turning_points/index.html
+!/reports/xsec20_turning_points/manifest.json
+!/reports/xsec20_turning_points/PROSPECTIVE_PROTOCOL.md
+!/reports/momentum_turning_points/
+/reports/momentum_turning_points/*
+!/reports/momentum_turning_points/report.html
 /charts/
 /momo_charts/
 *.pkl

@@ -24,7 +24,9 @@ def test_funding_reconciles_into_net_return():
     weights = pd.DataFrame({"a": [0, 0, 0]}, index=index)
     config = replace(RiskConfig(), maker_fee=0, taker_fee=0, slippage_bps=0, portfolio_value=1000)
     result = simulate_portfolio(prices, weights, config, funding_cashflows_usd=pd.Series([0, 10, -5], index=index))
-    assert result.net_returns.sum() == .005
+    assert result.net_returns.tolist() == pytest.approx([0, 10 / 1000, -5 / 1010])
+    assert result.equity.tolist() == pytest.approx([1000, 1010, 1005])
+    assert (1 + result.net_returns).prod() - 1 == pytest.approx(.005)
     assert result.funding_cashflow.sum() == 5
 
 

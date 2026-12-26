@@ -20,6 +20,44 @@ STABLE_BASES = {
 }
 
 
+# PAXG is the one gold contract and earns membership like any other perpetual.
+# XAUT tracks the same ounce (0.998 daily correlation), so both would double gold's risk.
+COMMODITY_AND_PEGGED_BASES = {"XAUT", "XAU", "XAG"}
+EXCLUDED_BASES = STABLE_BASES | COMMODITY_AND_PEGGED_BASES
+
+
+def build_pit_liquidity_universe(
+    close_prices: pd.DataFrame, quote_volumes: pd.DataFrame, *, max_members: int = 100,
+    entry_rank: int = 90, exit_rank: int = 110, min_median_quote_volume_usd: float = 10_000_000.0,
+    min_history_days: int = 90, lookback_days: int = 30, excluded_bases: set[str] = EXCLUDED_BASES,
+) -> pd.DataFrame:
+    """Reconstitute after each completed UTC month, retaining eligible incumbents first."""
+    prices = close_prices.copy()
+    volumes = quote_volumes.reindex(columns=prices.columns)
+    prices.index = pd.to_datetime(prices.index, utc=True).normalize()
+    volumes.index = pd.to_datetime(volumes.index, utc=True).normalize()
+    result = pd.DataFrame(False, index=prices.index, columns=prices.columns)
+    history = prices.sort_index().gt(0).cumsum()
+    allowed = [c for c in prices if str(c).upper().removesuffix("USDT") not in excluded_bases]
+    members = set()
+    for date in prices.index.sort_values().tz_localize(None).to_period("M").unique():
+        first = date.start_time.tz_localize("UTC")
+        prior = history.loc[history.index < first]
+        if prior.empty:
+            continue
+        window = (volumes.index >= first - pd.Timedelta(days=lookback_days)) & (volumes.index < first)
+        median = volumes.loc[window, allowed].median()
+        eligible = median.ge(min_median_quote_volume_usd) & prior.iloc[-1].reindex(allowed).ge(min_history_days)
+        ranked = median[eligible].sort_values(ascending=False, kind="stable").index
+        retained = [c for c in ranked[:exit_rank] if c in members]
+        entrants = [c for c in ranked[:entry_rank] if c not in members]
+        selected = (retained + entrants)[:max_members]
+        members = set(selected)
+        result.loc[(result.index >= first) & (result.index < first + pd.offsets.MonthBegin()), selected] = True
+    result.index = close_prices.index
+    return result
+
+
 def eligible_usdt_perpetuals(exchange_info: Mapping) -> dict[str, AssetIdentity]:
     """Return USD-M USDT perpetual contracts, including historical/delisted rows."""
     result: dict[str, AssetIdentity] = {}
@@ -158,7 +196,7 @@ def build_monthly_snapshot(
         provider_row = by_id.loc[asset.provider_id] if asset.provider_id and asset.provider_id in by_id.index else None
         fdv = float(provider_row["fdv"]) if provider_row is not None and pd.notna(provider_row["fdv"]) else np.nan
         volume = float(median_quote_volume.get(symbol, np.nan))
-        stable = asset.base_asset.upper() in STABLE_BASES
+        stable = asset.base_asset.upper() in EXCLUDED_BASES
         candidates.append({"symbol": symbol, "asset": asset, "fdv": fdv, "volume": volume, "stable": stable})
     frame = pd.DataFrame(candidates)
     rankable = frame["fdv"].notna() & (frame["volume"] >= config.min_median_quote_volume_usd)

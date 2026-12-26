@@ -17,18 +17,35 @@ def test_collision_chooses_highest_fdv_and_hysteresis_retains_incumbent():
     assert resolved["ABCUSDT"].provider_id == "high"
     assert provenance.iloc[0]["candidate_count"] == 2
 
+    symbols = [f"C{i}USDT" for i in range(1, 112)]
+    assets = {s: AssetIdentity(s, s[:-4], provider_id=s) for s in symbols}
+    providers = pd.DataFrame({"provider_id": symbols, "fdv": range(111, 0, -1)})
+    snapshot = build_monthly_snapshot(pd.Timestamp("2024-02-01"), assets, providers,
+                                      pd.Series(2e6, index=symbols), ["C105USDT", "C111USDT"])
+    rows = {r.rank: r for r in snapshot}
+    assert rows[90].member and rows[105].member
+    assert rows[95].eligible and not rows[95].member
+    assert not rows[111].member
+
 
 def test_universe_filters_stablecoin_and_low_volume():
     assets = {"ABCUSDT": AssetIdentity("ABCUSDT", "ABC", provider_id="abc"),
               "USDCUSDT": AssetIdentity("USDCUSDT", "USDC", provider_id="usdc")}
     providers = pd.DataFrame([{"provider_id": "abc", "symbol": "ABC", "fdv": 100},
                               {"provider_id": "usdc", "symbol": "USDC", "fdv": 200}])
-    result = build_monthly_snapshot(pd.Timestamp("2024-02-01"), assets, providers,
-                                    pd.Series({"ABCUSDT": 2e6, "USDCUSDT": 2e6}))
+    for base in ("XAUT", "PAXG", "THIN"):
+        assets[base+"USDT"] = AssetIdentity(base+"USDT", base, provider_id=base)
+        providers.loc[len(providers)] = [base, base, 500]
+    volume = pd.Series(2e6, index=list(assets))
+    volume["THINUSDT"] = 999999
+    result = build_monthly_snapshot(pd.Timestamp("2024-02-01"), assets, providers, volume)
     by_symbol = {r.symbol: r for r in result}
-    assert by_symbol["ABCUSDT"].member
+    assert by_symbol["ABCUSDT"].member and by_symbol["PAXGUSDT"].member
     assert not by_symbol["USDCUSDT"].member
     assert "stablecoin" in by_symbol["USDCUSDT"].reasons
+    assert "low_volume" in by_symbol["THINUSDT"].reasons
+    for symbol in ("THINUSDT", "XAUTUSDT"):
+        assert not by_symbol[symbol].member and not by_symbol[symbol].eligible
 
 
 def test_spliced_warmup_never_becomes_tradable():

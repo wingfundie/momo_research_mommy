@@ -24,26 +24,26 @@ from momo_bot.research.signals import (
 OUT = Path("data_store/crypto_momentum_research/results")
 
 
-def funding_coefficients(prices: pd.DataFrame, events: pd.DataFrame):
+def funding_coefficients(prices: pd.DataFrame, events: pd.DataFrame, open_prices: pd.DataFrame | None = None):
     base_index = pd.DatetimeIndex(prices.index)
     price_days = base_index.tz_localize("UTC") if base_index.tz is None else base_index.tz_convert("UTC")
-    long_prices = prices.copy()
+    long_prices = prices.copy() if open_prices is None else open_prices.reindex_like(prices)
     long_prices.index = price_days.normalize()
     long_prices.index.name = "reference_day"
     long_prices = long_prices.stack(future_stack=True).rename("reference_price").reset_index()
     long_prices.columns = ["reference_day", "symbol", "reference_price"]
     work = events.loc[events["symbol"].isin(prices.columns)].copy()
-    work["funding_time"] = pd.to_datetime(work["funding_time"], utc=True)
+    work["funding_time"] = pd.to_datetime(work["funding_time"], utc=True).dt.round("min")
+    work["mark_price"] = pd.to_numeric(work["mark_price"], errors="coerce")
+    work["mark_price"] = work.mark_price.where(work.mark_price.gt(0) & np.isfinite(work.mark_price))
     work["settlement_day"] = work["funding_time"].dt.normalize()
-    work["midnight"] = work["funding_time"].dt.hour.eq(0)
+    work["midnight"] = work["funding_time"].eq(work["settlement_day"])
     work["reference_day"] = work["settlement_day"] - pd.to_timedelta(work["midnight"].astype(int), unit="D")
     work = work.merge(long_prices, on=["reference_day", "symbol"], how="left")
-    work = work[work.reference_price.notna()].copy()
+    work = work[work.reference_price.gt(0)].copy()
     first_covered = work[work.mark_price.notna()].groupby("symbol")["funding_time"].min()
     missing_marks = work[work.mark_price.isna()].copy()
-    late_missing = missing_marks[
-        missing_marks.apply(lambda row: row.funding_time >= first_covered.get(row.symbol, pd.Timestamp.max.tz_localize("UTC")), axis=1)
-    ]
+    late_missing = missing_marks[missing_marks.funding_time.ge(missing_marks.symbol.map(first_covered))]
     if not late_missing.empty:
         examples = late_missing.head(5)[["symbol", "funding_time"]].astype(str).to_dict("records")
         raise ValueError(f"Required post-eligibility funding mark prices are missing for {len(late_missing):,} events; examples={examples}")

@@ -1,0 +1,1055 @@
+{
+ "window": [
+  "2022-01-01",
+  "2026-12-20"
+ ],
+ "days": 1815,
+ "bootstrap": {
+  "kind": "stationary, paired",
+  "mean_block_days": 20,
+  "draws": 4000
+ },
+ "late_fills": {
+  "rule": "saved v3 targets delayed one day, missing opens skipped, terminal closes and midnight funding retained",
+  "books": {
+   "three_sleeve_xs_ts_sym_pairs": {
+    "net_sharpe": {
+     "on_time": 0.7519995158941363,
+     "one_day_late": 0.4888313706317617
+    },
+    "cagr": {
+     "on_time": 0.1310385497312323,
+     "one_day_late": 0.07776740320285103
+    },
+    "max_drawdown": {
+     "on_time": -0.2707727962931885,
+     "one_day_late": -0.30171221781734237
+    },
+    "annual_turnover": {
+     "on_time": 45.402773275385236,
+     "one_day_late": 48.20026930532851
+    },
+    "sharpe_change": -0.26316814526237475,
+    "ci_low": -0.4202398518203984,
+    "ci_high": -0.10009978008746008,
+    "missing_open_targets": 25
+   },
+   "two_sleeve_xs_ts_sym": {
+    "net_sharpe": {
+     "on_time": 0.7571453955773422,
+     "one_day_late": 0.4924057645615906
+    },
+    "cagr": {
+     "on_time": 0.13762368762092914,
+     "one_day_late": 0.08076789988062294
+    },
+    "max_drawdown": {
+     "on_time": -0.3061036259524921,
+     "one_day_late": -0.3426868259652964
+    },
+    "annual_turnover": {
+     "on_time": 44.51196563212046,
+     "one_day_late": 47.884847997048844
+    },
+    "sharpe_change": -0.2647396310157513,
+    "ci_low": -0.428782664863207,
+    "ci_high": -0.09765946210167421,
+    "missing_open_targets": 25
+   },
+   "xs_only": {
+    "net_sharpe": {
+     "on_time": 0.6429031197922261,
+     "one_day_late": 0.44408392764657917
+    },
+    "cagr": {
+     "on_time": 0.10682352923101646,
+     "one_day_late": 0.06701508810320811
+    },
+    "max_drawdown": {
+     "on_time": -0.3408859728114535,
+     "one_day_late": -0.3534329083183414
+    },
+    "annual_turnover": {
+     "on_time": 55.50208925176425,
+     "one_day_late": 59.776884358492545
+    },
+    "sharpe_change": -0.19881919214564686,
+    "ci_low": -0.3873431525815486,
+    "ci_high": -0.002378862162096087,
+    "missing_open_targets": 25
+   },
+   "ts_sym_only": {
+    "net_sharpe": {
+     "on_time": 0.5580276036923277,
+     "one_day_late": 0.3289524631334204
+    },
+    "cagr": {
+     "on_time": 0.09241461415089591,
+     "one_day_late": 0.046052307094120115
+    },
+    "max_drawdown": {
+     "on_time": -0.23968946019156345,
+     "one_day_late": -0.27666407748944744
+    },
+    "annual_turnover": {
+     "on_time": 23.185931773790738,
+     "one_day_late": 24.806933461142478
+    },
+    "sharpe_change": -0.2290751405589071,
+    "ci_low": -0.41272002037748184,
+    "ci_high": -0.054856615092823635,
+    "missing_open_targets": 25
+   },
+   "pairs_only": {
+    "net_sharpe": {
+     "on_time": 0.3890234463289895,
+     "one_day_late": 0.24590512861492722
+    },
+    "cagr": {
+     "on_time": 0.04805668371361027,
+     "one_day_late": 0.026267761858194127
+    },
+    "max_drawdown": {
+     "on_time": -0.17141474473837615,
+     "one_day_late": -0.18112681734328384
+    },
+    "annual_turnover": {
+     "on_time": 23.476682376112603,
+     "one_day_late": 23.857150110369655
+    },
+    "sharpe_change": -0.1431183177140623,
+    "ci_low": -0.33234128146527786,
+    "ci_high": 0.015310535940728367,
+    "missing_open_targets": 0
+   }
+  }
+ },
+ "path": {
+  "three_sleeve_xs_ts_sym_pairs": {
+   "deepest": {
+    "peak": "2022-01-25",
+    "trough": "2023-04-24",
+    "depth": -0.2707727962931882,
+    "recovered": "2023-12-21",
+    "days_from_peak": 695
+   },
+   "longest": {
+    "peak": "2022-01-25",
+    "trough": "2023-04-24",
+    "depth": -0.2707727962931882,
+    "recovered": "2023-12-21",
+    "days_from_peak": 695
+   },
+   "final_value": 1.844683668187012,
+   "last_day_below_start": "2023-12-17",
+   "months": 60,
+   "months_positive": 38,
+   "median_month": 0.013289098334137828,
+   "best_month": [
+    "2025-10",
+    0.15990212068312792
+   ],
+   "worst_month": [
+    "2023-01",
+    -0.11639949540109795
+   ],
+   "rolling_365d_sharpe": [
+    -1.1876338438262943,
+    2.689963496808882
+   ]
+  },
+  "two_sleeve_xs_ts_sym": {
+   "deepest": {
+    "peak": "2022-01-24",
+    "trough": "2023-04-24",
+    "depth": -0.3061036259524921,
+    "recovered": "2024-03-01",
+    "days_from_peak": 767
+   },
+   "longest": {
+    "peak": "2022-01-24",
+    "trough": "2023-04-24",
+    "depth": -0.3061036259524921,
+    "recovered": "2024-03-01",
+    "days_from_peak": 767
+   },
+   "final_value": 1.8987112467978082,
+   "last_day_below_start": "2024-02-23",
+   "months": 60,
+   "months_positive": 38,
+   "median_month": 0.015176816032565155,
+   "best_month": [
+    "2023-05",
+    0.11470622071971048
+   ],
+   "worst_month": [
+    "2023-01",
+    -0.14394544525477804
+   ],
+   "rolling_365d_sharpe": [
+    -1.174247654647836,
+    2.400138979594978
+   ]
+  },
+  "xs_only": {
+   "deepest": {
+    "peak": "2022-01-01",
+    "trough": "2023-04-13",
+    "depth": -0.3408859728114534,
+    "recovered": "2024-06-17",
+    "days_from_peak": 898
+   },
+   "longest": {
+    "peak": "2022-01-01",
+    "trough": "2023-04-13",
+    "depth": -0.3408859728114534,
+    "recovered": "2024-06-17",
+    "days_from_peak": 898
+   },
+   "final_value": 1.6564727192576292,
+   "last_day_below_start": "2024-11-11",
+   "months": 60,
+   "months_positive": 35,
+   "median_month": 0.010742420179188916,
+   "best_month": [
+    "2026-05",
+    0.1607672103890927
+   ],
+   "worst_month": [
+    "2023-01",
+    -0.15094310057662175
+   ],
+   "rolling_365d_sharpe": [
+    -1.5699035886274142,
+    2.341390894066669
+   ]
+  },
+  "ts_sym_only": {
+   "deepest": {
+    "peak": "2024-08-05",
+    "trough": "2025-10-02",
+    "depth": -0.239689460191563,
+    "recovered": "2026-06-05",
+    "days_from_peak": 669
+   },
+   "longest": {
+    "peak": "2024-08-05",
+    "trough": "2025-10-02",
+    "depth": -0.239689460191563,
+    "recovered": "2026-06-05",
+    "days_from_peak": 669
+   },
+   "final_value": 1.5519788367099547,
+   "last_day_below_start": "2023-08-14",
+   "months": 60,
+   "months_positive": 35,
+   "median_month": 0.014210026983692337,
+   "best_month": [
+    "2026-06",
+    0.09339099208601254
+   ],
+   "worst_month": [
+    "2024-09",
+    -0.10390139247556351
+   ],
+   "rolling_365d_sharpe": [
+    -1.0733474127595033,
+    2.0100814780613097
+   ]
+  },
+  "pairs_only": {
+   "deepest": {
+    "peak": "2023-06-28",
+    "trough": "2023-09-30",
+    "depth": -0.17141474473837615,
+    "recovered": "2023-12-20",
+    "days_from_peak": 175
+   },
+   "longest": {
+    "peak": "2024-04-13",
+    "trough": "2024-11-27",
+    "depth": -0.16201929505398394,
+    "recovered": "2025-10-01",
+    "days_from_peak": 536
+   },
+   "final_value": 1.262889558967867,
+   "last_day_below_start": "2023-12-10",
+   "months": 60,
+   "months_positive": 34,
+   "median_month": 0.007256641832486865,
+   "best_month": [
+    "2025-10",
+    0.13962797945362082
+   ],
+   "worst_month": [
+    "2023-07",
+    -0.12254141795767648
+   ],
+   "rolling_365d_sharpe": [
+    -1.0007186216668476,
+    1.888054591361862
+   ]
+  },
+  "btc_buy_hold": {
+   "deepest": {
+    "peak": "2022-01-01",
+    "trough": "2022-11-21",
+    "depth": -0.6693613894749648,
+    "recovered": "2024-02-10",
+    "days_from_peak": 770
+   },
+   "longest": {
+    "peak": "2022-01-01",
+    "trough": "2022-11-21",
+    "depth": -0.6693613894749648,
+    "recovered": "2024-02-10",
+    "days_from_peak": 770
+   },
+   "final_value": 1.0044952918780263,
+   "last_day_below_start": "2026-12-18",
+   "months": 60,
+   "months_positive": 32,
+   "median_month": 0.012656237701452966,
+   "best_month": [
+    "2024-02",
+    0.4380305682499044
+   ],
+   "worst_month": [
+    "2022-06",
+    -0.37343975545554897
+   ],
+   "rolling_365d_sharpe": [
+    -1.3335641338348774,
+    2.9180427680248306
+   ]
+  }
+ },
+ "pairs": {
+  "rule": "study rebuilt without one pair, then rescaled and blended as before",
+  "all_five": {
+   "pairs_sleeve": {
+    "net_sharpe": 0.3890234463289896,
+    "sharpe_se": 0.45516590088700115,
+    "cagr": 0.04805668371361027,
+    "max_drawdown": -0.17141474473837615,
+    "annual_volatility": 0.14965149487779766,
+    "annual_turnover": 23.476682376112603
+   },
+   "three_sleeve": {
+    "net_sharpe": 0.7519995158941363,
+    "sharpe_se": 0.44493900258191815,
+    "cagr": 0.1310385497312323,
+    "max_drawdown": -0.2707727962931882,
+    "annual_volatility": 0.18691636179714555,
+    "annual_turnover": 45.402773275385236
+   },
+   "two_sleeve": {
+    "net_sharpe": 0.7571453955773422,
+    "sharpe_se": 0.44420074080495364,
+    "cagr": 0.13762368762092847,
+    "max_drawdown": -0.3061036259524921,
+    "annual_volatility": 0.19544516428890102,
+    "annual_turnover": 44.51196563212046
+   },
+   "original_sharpe": 0.053057432587571875,
+   "two_sleeve_change": {
+    "sharpe_change": 0.005145879683205901,
+    "ci_low": -0.3407873762698241,
+    "ci_high": 0.36649489097550225
+   }
+  },
+  "without": {
+   "ETHBTC": {
+    "pairs_sleeve": {
+     "net_sharpe": 0.057007290574869376,
+     "sharpe_se": 0.4514487475109471,
+     "cagr": -0.004759542724806609,
+     "max_drawdown": -0.3060784456242379,
+     "annual_volatility": 0.16657495254340937,
+     "annual_turnover": 21.349986505497565
+    },
+    "three_sleeve": {
+     "net_sharpe": 0.658434448775259,
+     "sharpe_se": 0.4469052250845622,
+     "cagr": 0.1126726125305677,
+     "max_drawdown": -0.2727876501558053,
+     "annual_volatility": 0.18932949351117953,
+     "annual_turnover": 44.74909912975537
+    },
+    "three_sleeve_change": {
+     "sharpe_change": -0.09356506711887724,
+     "ci_low": -0.26096773094177345,
+     "ci_high": 0.07335209217763222
+    },
+    "against_two_sleeve": {
+     "sharpe_change": -0.09871094680208314,
+     "ci_low": -0.5201724327650573,
+     "ci_high": 0.302204093661641
+    },
+    "original_sharpe": 0.10350014508910485,
+    "trades_deleted_sharpe": 0.4205546082215459,
+    "rescaled_only_sharpe": 0.04612672647018952,
+    "most_enlarged": {
+     "days": 605,
+     "average_enlargement": 2.0693836255515716,
+     "profit_rescaled_only": -0.47838724827541923,
+     "profit_before": -0.24235015509740668,
+     "profit_after": -0.48377627934248524
+    },
+    "profit": {
+     "ETHBTC": 0.0,
+     "SOLBTC": -0.20022926381216055,
+     "XRPBTC": -0.0067108124874934345,
+     "HYPEBTC": 0.02362401111700138,
+     "ZECBTC": 0.20440176450740308
+    },
+    "average_size": {
+     "ETHBTC": 0.0,
+     "SOLBTC": 0.10756831961928866,
+     "XRPBTC": 0.13544728009295456,
+     "HYPEBTC": 0.018199377256250353,
+     "ZECBTC": 0.09839918388963317
+    },
+    "worst_day": [
+     "2023-07-13",
+     -0.17562101679695077
+    ]
+   },
+   "SOLBTC": {
+    "pairs_sleeve": {
+     "net_sharpe": 0.5681819403536558,
+     "sharpe_se": 0.4587620480844193,
+     "cagr": 0.07441549104832723,
+     "max_drawdown": -0.1439726277478648,
+     "annual_volatility": 0.14495637743382536,
+     "annual_turnover": 21.487548349180212
+    },
+    "three_sleeve": {
+     "net_sharpe": 0.8342014816579445,
+     "sharpe_se": 0.4449181176911249,
+     "cagr": 0.14706321389443477,
+     "max_drawdown": -0.2662629284368898,
+     "annual_volatility": 0.18493156507551808,
+     "annual_turnover": 45.35395825556782
+    },
+    "three_sleeve_change": {
+     "sharpe_change": 0.08220196576380823,
+     "ci_low": -0.0411960791047489,
+     "ci_high": 0.20392170714365612
+    },
+    "against_two_sleeve": {
+     "sharpe_change": 0.07705608608060233,
+     "ci_low": -0.27328395894072804,
+     "ci_high": 0.4125373353996482
+    },
+    "original_sharpe": 0.17189466281347066,
+    "trades_deleted_sharpe": 0.6348456615731791,
+    "rescaled_only_sharpe": 0.5807139679486014,
+    "most_enlarged": {
+     "days": 605,
+     "average_enlargement": 1.5314146578250263,
+     "profit_rescaled_only": -0.13921954842690137,
+     "profit_before": -0.11703041131465772,
+     "profit_after": -0.14290861769067173
+    },
+    "profit": {
+     "ETHBTC": -0.0205835290423467,
+     "SOLBTC": 0.0,
+     "XRPBTC": 0.123439510000698,
+     "HYPEBTC": -0.006261952908666247,
+     "ZECBTC": 0.284355527947263
+    },
+    "average_size": {
+     "ETHBTC": 0.16608837240227253,
+     "SOLBTC": 0.0,
+     "XRPBTC": 0.12625184378560103,
+     "HYPEBTC": 0.018541375106270123,
+     "ZECBTC": 0.08805848740370106
+    },
+    "worst_day": [
+     "2023-07-13",
+     -0.11014185807971462
+    ]
+   },
+   "XRPBTC": {
+    "pairs_sleeve": {
+     "net_sharpe": 0.28943023459189055,
+     "sharpe_se": 0.44608053674510695,
+     "cagr": 0.031283015592042496,
+     "max_drawdown": -0.28301098062037255,
+     "annual_volatility": 0.14029630047287037,
+     "annual_turnover": 22.76914127626409
+    },
+    "three_sleeve": {
+     "net_sharpe": 0.7327822638891541,
+     "sharpe_se": 0.44368642449990997,
+     "cagr": 0.12490252297520055,
+     "max_drawdown": -0.28343979870412894,
+     "annual_volatility": 0.18351443148208266,
+     "annual_turnover": 45.94284596457741
+    },
+    "three_sleeve_change": {
+     "sharpe_change": -0.019217252004982255,
+     "ci_low": -0.23825227547037275,
+     "ci_high": 0.19478869445494315
+    },
+    "against_two_sleeve": {
+     "sharpe_change": -0.024363131688188155,
+     "ci_low": -0.40725177822361325,
+     "ci_high": 0.3422697735620815
+    },
+    "original_sharpe": 0.18152199974702493,
+    "trades_deleted_sharpe": 0.27020662454955224,
+    "rescaled_only_sharpe": 0.317730477870582,
+    "most_enlarged": {
+     "days": 605,
+     "average_enlargement": 1.7353355517666822,
+     "profit_rescaled_only": 0.13699803061525037,
+     "profit_before": 0.08296249829274444,
+     "profit_after": 0.1381218286408637
+    },
+    "profit": {
+     "ETHBTC": -0.002267420392917413,
+     "SOLBTC": -0.1152512148525856,
+     "XRPBTC": 0.0,
+     "HYPEBTC": 0.0035929533709817127,
+     "ZECBTC": 0.28791333606552133
+    },
+    "average_size": {
+     "ETHBTC": 0.17409320146962134,
+     "SOLBTC": 0.1011078079859164,
+     "XRPBTC": 0.0,
+     "HYPEBTC": 0.01797111574690828,
+     "ZECBTC": 0.09113545719383406
+    },
+    "worst_day": [
+     "2025-05-08",
+     -0.04209808289670827
+    ]
+   },
+   "HYPEBTC": {
+    "pairs_sleeve": {
+     "net_sharpe": 0.35979913620028803,
+     "sharpe_se": 0.45459517479942985,
+     "cagr": 0.04345951638435719,
+     "max_drawdown": -0.17141474473837615,
+     "annual_volatility": 0.14953974113974003,
+     "annual_turnover": 23.585791841943756
+    },
+    "three_sleeve": {
+     "net_sharpe": 0.7539156947582207,
+     "sharpe_se": 0.4447766971978515,
+     "cagr": 0.1312055593824344,
+     "max_drawdown": -0.2707727962931882,
+     "annual_volatility": 0.18654228744746204,
+     "annual_turnover": 45.617088914742524
+    },
+    "three_sleeve_change": {
+     "sharpe_change": 0.0019161788640844613,
+     "ci_low": -0.07258745489302312,
+     "ci_high": 0.06500723903619257
+    },
+    "against_two_sleeve": {
+     "sharpe_change": -0.0032297008191214394,
+     "ci_low": -0.38320712814414715,
+     "ci_high": 0.36364864763041066
+    },
+    "original_sharpe": 0.08606166302489444,
+    "trades_deleted_sharpe": 0.38775694769096297,
+    "rescaled_only_sharpe": 0.3454616785830596,
+    "most_enlarged": {
+     "days": 605,
+     "average_enlargement": 1.1748810375014385,
+     "profit_rescaled_only": 0.24884449196210734,
+     "profit_before": 0.27878751431017157,
+     "profit_after": 0.26250980414294106
+    },
+    "profit": {
+     "ETHBTC": 0.009788670875297445,
+     "SOLBTC": -0.157703223463286,
+     "XRPBTC": 0.11877282290557706,
+     "HYPEBTC": 0.0,
+     "ZECBTC": 0.26123935257833475
+    },
+    "average_size": {
+     "ETHBTC": 0.14500356886923774,
+     "SOLBTC": 0.0851900195891412,
+     "XRPBTC": 0.11334782348920251,
+     "HYPEBTC": 0.0,
+     "ZECBTC": 0.07584166270024989
+    },
+    "worst_day": [
+     "2023-07-13",
+     -0.11308868882430113
+    ]
+   },
+   "ZECBTC": {
+    "pairs_sleeve": {
+     "net_sharpe": -0.01024773307293683,
+     "sharpe_se": 0.44819604073951197,
+     "cagr": -0.012404311961288106,
+     "max_drawdown": -0.30528155438044136,
+     "annual_volatility": 0.14690658855630298,
+     "annual_turnover": 24.459495352706785
+    },
+    "three_sleeve": {
+     "net_sharpe": 0.5784811431901129,
+     "sharpe_se": 0.44758123399652205,
+     "cagr": 0.09459602996186245,
+     "max_drawdown": -0.3032742345447331,
+     "annual_volatility": 0.1861689022239709,
+     "annual_turnover": 46.162959363002884
+    },
+    "three_sleeve_change": {
+     "sharpe_change": -0.17351837270402326,
+     "ci_low": -0.4036762566039247,
+     "ci_high": 0.022554710162073333
+    },
+    "against_two_sleeve": {
+     "sharpe_change": -0.17866425238722916,
+     "ci_low": -0.520347940171984,
+     "ci_high": 0.12881500607338536
+    },
+    "original_sharpe": -0.20179742004453252,
+    "trades_deleted_sharpe": -0.007740182384776212,
+    "rescaled_only_sharpe": 0.002020233240385291,
+    "most_enlarged": {
+     "days": 605,
+     "average_enlargement": 1.659017071681629,
+     "profit_rescaled_only": -0.022093637749991943,
+     "profit_before": -0.049046442616853564,
+     "profit_after": -0.03207925019118403
+    },
+    "profit": {
+     "ETHBTC": -0.04118831184089994,
+     "SOLBTC": -0.15054294192917805,
+     "XRPBTC": 0.14766902062696013,
+     "HYPEBTC": 0.0041886167048750525,
+     "ZECBTC": 0.0
+    },
+    "average_size": {
+     "ETHBTC": 0.17198505854514065,
+     "SOLBTC": 0.10039877210240376,
+     "XRPBTC": 0.13044478202362111,
+     "HYPEBTC": 0.01653616655339108,
+     "ZECBTC": 0.0
+    },
+    "worst_day": [
+     "2023-07-13",
+     -0.13483420395288773
+    ]
+   }
+  },
+  "profit": {
+   "original": {
+    "ETHBTC": -0.005273655691030346,
+    "SOLBTC": -0.036737187404739045,
+    "XRPBTC": -0.04374678542404354,
+    "HYPEBTC": -0.0015046508275996973,
+    "ZECBTC": 0.10358724051030958
+   },
+   "rescaled": {
+    "ETHBTC": -0.004031294105369815,
+    "SOLBTC": -0.1440687869876348,
+    "XRPBTC": 0.11584270718345827,
+    "HYPEBTC": 0.0033080643564516897,
+    "ZECBTC": 0.2829977004603588
+   }
+  },
+  "average_size": {
+   "original": {
+    "ETHBTC": 0.07752387777435103,
+    "SOLBTC": 0.043139771992336866,
+    "XRPBTC": 0.05685056119579674,
+    "HYPEBTC": 0.0070569992655583995,
+    "ZECBTC": 0.03911431100726655
+   },
+   "rescaled": {
+    "ETHBTC": 0.14166269395230316,
+    "SOLBTC": 0.0806694687088715,
+    "XRPBTC": 0.10976649765279467,
+    "HYPEBTC": 0.014601153664590248,
+    "ZECBTC": 0.07462423752007796
+   }
+  },
+  "worst_day": {
+   "original": [
+    "2023-07-13",
+    -0.08004806738813872
+   ],
+   "rescaled": [
+    "2023-07-13",
+    -0.11308868882430115
+   ]
+  }
+ },
+ "sleeves": {
+  "profit_before_costs": {
+   "ZECUSDT": {
+    "XS": 0.0025881469061031074,
+    "TS_sym": 0.006547843290151189,
+    "Pairs": 0.13612561736690806
+   },
+   "BTCUSDT": {
+    "XS": 0.025257110497204294,
+    "TS_sym": 0.009161563169093962,
+    "Pairs": 0.08600697747613603
+   },
+   "ETHUSDT": {
+    "XS": 0.013658134812860547,
+    "TS_sym": 0.006313673031698457,
+    "Pairs": 0.0274469498239202
+   },
+   "SOLUSDT": {
+    "XS": 0.028983005764445777,
+    "TS_sym": 0.005355334121963041,
+    "Pairs": -0.011290249420625495
+   },
+   "XRPUSDT": {
+    "XS": 0.00968181425202968,
+    "TS_sym": 0.0017715785469675064,
+    "Pairs": -0.00883560192905462
+   },
+   "HYPEUSDT": {
+    "XS": 0.008863324904600369,
+    "TS_sym": 0.001984221088350098,
+    "Pairs": -0.02357957179471855
+   },
+   "PAXGUSDT": {
+    "XS": 0.008996009428778378,
+    "TS_sym": 0.014948950232307202,
+    "Pairs": 0.0
+   }
+  },
+  "profit_before_costs_total": {
+   "XS": 0.43273314070081415,
+   "TS_sym": 0.28611677380415507,
+   "Pairs": 0.20587412152256562
+  },
+  "last_positions_date": "2026-12-21",
+  "last_positions": {
+   "ZECUSDT": {
+    "XS": 0.002500189637435963,
+    "TS_sym": -0.0011382846721454101,
+    "Pairs": 0.0013707258459480828
+   },
+   "BTCUSDT": {
+    "XS": -0.020543679265585833,
+    "TS_sym": -0.0033289609343565237,
+    "Pairs": -0.1399556297832556
+   },
+   "ETHUSDT": {
+    "XS": -0.001904631695443861,
+    "TS_sym": -0.00283178871728213,
+    "Pairs": 0.07030140473264902
+   },
+   "SOLUSDT": {
+    "XS": -0.017034220137409583,
+    "TS_sym": -0.00302528087598905,
+    "Pairs": 0.009106317594333073
+   },
+   "XRPUSDT": {
+    "XS": -0.016800268296064277,
+    "TS_sym": -0.0026716471229163135,
+    "Pairs": 0.018988773570238055
+   },
+   "HYPEUSDT": {
+    "XS": 0.014237480368162914,
+    "TS_sym": -0.0007076288109280875,
+    "Pairs": 0.040188408040087324
+   },
+   "PAXGUSDT": {
+    "XS": -0.002778817439346384,
+    "TS_sym": -0.005082135946977222,
+    "Pairs": 0.0
+   }
+  }
+ },
+ "small_orders": {
+  "rule": "account size held constant, orders under the minimum wait until the gap reaches it, closing orders exempt, only increases trimmed at gross cap, lot steps ignored",
+  "minimum_order_usd": {
+   "BTCUSDT": 50.0,
+   "ETHUSDT": 20.0,
+   "XRPUSDT": 5.0,
+   "ZECUSDT": 5.0,
+   "SOLUSDT": 5.0,
+   "PAXGUSDT": 5.0,
+   "HYPEUSDT": 5.0
+  },
+  "original_orders": 179459,
+  "exempt_closes": 604,
+  "fallback_symbols": [
+   "AKROUSDT",
+   "AUDIOUSDT",
+   "BTSUSDT",
+   "BTTUSDT",
+   "BZRXUSDT",
+   "DODOUSDT",
+   "EOSUSDT",
+   "FOOTBALLUSDT",
+   "FRONTUSDT",
+   "GALUSDT",
+   "HNTUSDT",
+   "LUNAUSDT",
+   "MATICUSDT",
+   "RNDRUSDT",
+   "SRMUSDT",
+   "SXPUSDT",
+   "TOMOUSDT",
+   "YFIIUSDT"
+  ],
+  "fallback_orders": 5366,
+  "fallback_minimum_usd": 5,
+  "contracts_with_a_5_dollar_minimum": [
+   511,
+   517
+  ],
+  "positions_a_day": 98.54325068870523,
+  "median_position": 0.005987235134898704,
+  "share_of_positions_under_half_percent": 0.43107304200026836,
+  "share_of_held_positions_traded_daily": 0.9999943894611638,
+  "share_of_value_from_changes_under_a_quarter": 0.5046636902825583,
+  "accounts": {
+   "1000": {
+    "share_of_orders": 0.9678979599797168,
+    "share_of_value": 0.7291192481606628,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 173698,
+    "exempt_closes_below_minimum": 276,
+    "net_sharpe": 0.6956208994167692,
+    "sharpe_se": 0.44705878556261963,
+    "cagr": 0.11034638445322353,
+    "max_drawdown": -0.29288040553270056,
+    "annual_volatility": 0.17162193955734936,
+    "annual_turnover": 27.03860319160069,
+    "sharpe_change": -0.05637861647736708,
+    "ci_low": -0.2804249853372189,
+    "ci_high": 0.1642530962514747
+   },
+   "2500": {
+    "share_of_orders": 0.8644091408065352,
+    "share_of_value": 0.44227381980772285,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 155126,
+    "exempt_closes_below_minimum": 129,
+    "net_sharpe": 0.7915128482960158,
+    "sharpe_se": 0.44504362476629167,
+    "cagr": 0.13551787863309395,
+    "max_drawdown": -0.2678383417539495,
+    "annual_volatility": 0.18127955743604784,
+    "annual_turnover": 35.173678239337846,
+    "sharpe_change": 0.0395133324018796,
+    "ci_low": -0.033160055169466025,
+    "ci_high": 0.11355621408857866
+   },
+   "5000": {
+    "share_of_orders": 0.7083289219264567,
+    "share_of_value": 0.2328735078269474,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 127116,
+    "exempt_closes_below_minimum": 66,
+    "net_sharpe": 0.785457149742048,
+    "sharpe_se": 0.4448840975758171,
+    "cagr": 0.13682791787142956,
+    "max_drawdown": -0.2661187871289218,
+    "annual_volatility": 0.18500823572706493,
+    "annual_turnover": 39.700399877156606,
+    "sharpe_change": 0.03345763384791167,
+    "ci_low": 0.00012540251062650838,
+    "ci_high": 0.06817325610689594
+   },
+   "10000": {
+    "share_of_orders": 0.5211608222490931,
+    "share_of_value": 0.10065286015530275,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 93527,
+    "exempt_closes_below_minimum": 39,
+    "net_sharpe": 0.7820210921759894,
+    "sharpe_se": 0.4448831615557679,
+    "cagr": 0.1369085245868702,
+    "max_drawdown": -0.270376443841282,
+    "annual_volatility": 0.1861907514758642,
+    "annual_turnover": 42.620610848785944,
+    "sharpe_change": 0.0300215762818532,
+    "ci_low": 0.01323163378398425,
+    "ci_high": 0.04689040403777666
+   },
+   "25000": {
+    "share_of_orders": 0.2997397734301428,
+    "share_of_value": 0.026764930959254248,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 53791,
+    "exempt_closes_below_minimum": 21,
+    "net_sharpe": 0.7567612630231542,
+    "sharpe_se": 0.4449291547356769,
+    "cagr": 0.13196018850169233,
+    "max_drawdown": -0.2710857180335714,
+    "annual_volatility": 0.18678468850178523,
+    "annual_turnover": 44.557426027571246,
+    "sharpe_change": 0.004761747129017779,
+    "ci_low": -0.0002688587016043131,
+    "ci_high": 0.010099880184867387
+   },
+   "50000": {
+    "share_of_orders": 0.17582846221142434,
+    "share_of_value": 0.008495879731092561,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 31554,
+    "exempt_closes_below_minimum": 15,
+    "net_sharpe": 0.7535708831475875,
+    "sharpe_se": 0.4449300162886703,
+    "cagr": 0.13135106775151173,
+    "max_drawdown": -0.27117748123833363,
+    "annual_volatility": 0.18688571855273095,
+    "annual_turnover": 45.10670403053654,
+    "sharpe_change": 0.0015713672534511947,
+    "ci_low": -0.0010188886889462186,
+    "ci_high": 0.004428077019199792
+   },
+   "100000": {
+    "share_of_orders": 0.09666274747992577,
+    "share_of_value": 0.002493969925430944,
+    "subminimum_nonclosing_orders": 0,
+    "orders_too_small": 17347,
+    "exempt_closes_below_minimum": 4,
+    "net_sharpe": 0.7523522210076222,
+    "sharpe_se": 0.44494105416517216,
+    "cagr": 0.13110716618110252,
+    "max_drawdown": -0.270765653686204,
+    "annual_volatility": 0.18690718218147567,
+    "annual_turnover": 45.307769089804545,
+    "sharpe_change": 0.0003527051134860626,
+    "ci_low": -0.00039870736096832423,
+    "ci_high": 0.0011176005998469213
+   }
+  }
+ },
+ "static_gap": {
+  "all_ranking_books": {
+   "books": 36,
+   "point_in_time": 0.47564020594071327,
+   "static": 1.0709102115259754,
+   "gap": 0.5952700055852623,
+   "ci_low": -0.10099127330512818,
+   "ci_high": 1.2900558256897352
+  },
+  "in_the_portfolio": {
+   "books": 2,
+   "point_in_time": 0.6305536416806578,
+   "static": 1.0380589270851512,
+   "gap": 0.4075052854044935,
+   "ci_low": -0.31501770576216004,
+   "ci_high": 1.1437093017120623
+  }
+ },
+ "typical_coin": {
+  "ts_ewmac": {
+   "coins": 158,
+   "median": 0.07490383899791478,
+   "before_costs": 0.10054305658958501,
+   "before_costs_and_funding": 0.1543272282970668,
+   "including_exit_days": {
+    "coins": 158,
+    "median": 0.07490383899791478,
+    "by_year": {
+     "2022": {
+      "coins": 103,
+      "median": 0.23536924484287264
+     },
+     "2023": {
+      "coins": 103,
+      "median": -0.12688361967297926
+     },
+     "2024": {
+      "coins": 94,
+      "median": -0.09342193512682535
+     },
+     "2025": {
+      "coins": 85,
+      "median": -0.07046550574221527
+     },
+     "2026": {
+      "coins": 77,
+      "median": 0.41072980692699795
+     }
+    }
+   },
+   "by_year": {
+    "2022": {
+     "coins": 103,
+     "median": 0.23536924484287264
+    },
+    "2023": {
+     "coins": 103,
+     "median": -0.12688361967297926
+    },
+    "2024": {
+     "coins": 94,
+     "median": -0.09282284151046993
+    },
+    "2025": {
+     "coins": 85,
+     "median": -0.07046550574221527
+    },
+    "2026": {
+     "coins": 77,
+     "median": 0.41072980692699795
+    }
+   }
+  },
+  "ts_breakout": {
+   "coins": 153,
+   "median": 0.19329995773235054,
+   "before_costs": 0.2162409923159763,
+   "before_costs_and_funding": 0.2618151024783949,
+   "including_exit_days": {
+    "coins": 153,
+    "median": 0.19119000082340845,
+    "by_year": {
+     "2022": {
+      "coins": 102,
+      "median": 0.47283902894935276
+     },
+     "2023": {
+      "coins": 103,
+      "median": -0.10099333666758323
+     },
+     "2024": {
+      "coins": 94,
+      "median": -0.21738879796574523
+     },
+     "2025": {
+      "coins": 84,
+      "median": 0.30357664895867653
+     },
+     "2026": {
+      "coins": 77,
+      "median": 0.3954863361550087
+     }
+    }
+   },
+   "by_year": {
+    "2022": {
+     "coins": 102,
+     "median": 0.47380311003868664
+    },
+    "2023": {
+     "coins": 103,
+     "median": -0.0984878395342101
+    },
+    "2024": {
+     "coins": 94,
+     "median": -0.21738879796574523
+    },
+    "2025": {
+     "coins": 84,
+     "median": 0.30591319064836653
+    },
+    "2026": {
+     "coins": 77,
+     "median": 0.3954863361550087
+    }
+   }
+  }
+ }
+}

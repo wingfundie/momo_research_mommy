@@ -178,13 +178,15 @@ def write_configuration_catalog(candidate_path: Path, selection: pd.DataFrame | 
     return len(unique)
 
 
-def fold_definitions(index: pd.DatetimeIndex) -> list[dict]:
+def fold_definitions(index: pd.DatetimeIndex, purge_days: int = 0) -> list[dict]:
+    if purge_days < 0:
+        raise ValueError("purge_days must be nonnegative")
     folds = []
     for year in range(2022, 2027):
-        start = pd.Timestamp(f"{year}-01-01")
-        end = min(pd.Timestamp(f"{year}-12-31"), index.max())
+        start = pd.Timestamp(f"{year}-01-01", tz=index.tz)
+        end = min(pd.Timestamp(f"{year}-12-31", tz=index.tz), index.max())
         if start <= index.max():
-            folds.append({"fold": str(year) if year < 2026 else "2026_ytd", "cutoff": start - pd.Timedelta(days=1),
+            folds.append({"fold": str(year) if year < 2026 else "2026_ytd", "cutoff": start - pd.Timedelta(days=1 + purge_days),
                           "test_start": start, "test_end": end})
     return folds
 
@@ -196,7 +198,7 @@ def selection_window(index: pd.DatetimeIndex, cutoff: pd.Timestamp, history_days
 
 
 def funding_tradability_mask(index: pd.DatetimeIndex, symbols: list[str], events: pd.DataFrame) -> pd.DataFrame:
-    finite = events[events.mark_price.notna() & events.symbol.isin(symbols)].copy()
+    finite = events[events.mark_price.gt(0) & events.symbol.isin(symbols)].copy()
     first_covered = finite.groupby("symbol")["funding_time"].min()
     missing = sorted(set(symbols) - set(first_covered.index))
     if missing:
@@ -297,6 +299,8 @@ def simulate_search_batch(
     taker: np.ndarray,
     *,
     rebalance: str,
+    taker_share: float = HEADLINE_TAKER_SHARE,
+    slippage_bps: float = HEADLINE_SLIPPAGE_BPS,
 ) -> tuple[list[tuple[float, float]], np.ndarray, np.ndarray]:
     """Evaluate every target/gross pair together for one unit portfolio and frequency."""
     combinations = [(float(target), float(gross)) for target in TARGETS for gross in GROSS_CAPS]
@@ -324,9 +328,10 @@ def simulate_search_batch(
     held[:, valid, :] = desired[:, delayed_source[valid], :]
     trades = np.abs(np.diff(held, axis=1, prepend=np.zeros((len(combinations), 1, held.shape[2]))))
     turnover = trades.sum(axis=2)
-    fee = (trades * taker[None, None, :]).sum(axis=2)
+    blended = maker * (1 - taker_share) + taker * taker_share + slippage_bps / 10_000
+    fee = (trades * blended[None, None, :]).sum(axis=2)
     funding = (held * same[None, :, :] + np.concatenate([np.zeros((len(combinations), 1, held.shape[2])), held[:, :-1]], axis=1) * midnight[None, :, :]).sum(axis=2)
-    net = (held * returns[None, :, :]).sum(axis=2) - fee - turnover * HEADLINE_SLIPPAGE_BPS / 10_000.0 + funding
+    net = (held * returns[None, :, :]).sum(axis=2) - fee + funding
     return combinations, net, turnover
 
 
@@ -487,7 +492,7 @@ def scan_candidates(
         print(f"{variant} {family} model {model_number}/{total} {model.name}", flush=True)
         risk_window = int(model.config["volatility_window"])
         unit_by_cap = {
-            cap: fast_risk_unit(model.forecast, close_returns, volatility_cache[risk_window], cap, risk_window).where(tradable, 0.0).to_numpy(float)
+            cap: fast_risk_unit(model.forecast, close_returns, volatility_cache[risk_window], cap, risk_window, tradable=tradable).to_numpy(float)
             for cap in TICKER_CAPS
         }
         score_rows = []
@@ -562,7 +567,7 @@ def selected_simulations(
         configs = selected.loc[by_model.groups[model.name]].drop_duplicates("config_id")
         risk_window = int(model.config["volatility_window"])
         for cap, group in configs.groupby("ticker_risk_cap"):
-            unit = fast_risk_unit(model.forecast, close_returns, volatility_cache[risk_window], float(cap), risk_window).where(tradable, 0.0).to_numpy(float)
+            unit = fast_risk_unit(model.forecast, close_returns, volatility_cache[risk_window], float(cap), risk_window, tradable=tradable).to_numpy(float)
             for row in group.itertuples():
                 sim = simulate_arrays(
                     unit, index, *arrays, target_vol=float(row.target_vol), gross_cap=float(row.gross_cap),
@@ -592,9 +597,14 @@ def simulation_from_held(
     )
 
 
-def equal_risk_held(simulations: list[tuple[Simulation, float]], target_vol: float = 0.20) -> pd.DataFrame:
+def equal_risk_held(simulations: list[tuple[Simulation, float]], target_vol: float = 0.20,
+                    vol_lookback: int = 60) -> pd.DataFrame:
     unit_positions = [simulation.held / selected_target for simulation, selected_target in simulations]
-    raw = sum(unit_positions) / len(unit_positions) * target_vol
+    raw = sum(unit_positions) / len(unit_positions)
+    unit_returns = sum(sim.gross_return / target for sim, target in simulations) / len(simulations)
+    # Open-to-open returns on row t are first observable at the following open.
+    predicted = unit_returns.shift(1).rolling(vol_lookback, min_periods=vol_lookback).std() * np.sqrt(365)
+    raw = raw.mul(target_vol / predicted.replace(0, np.nan).fillna(1.0), axis=0)
     gross = raw.abs().sum(axis=1)
     raw = raw.mul((3.0 / gross.replace(0, np.nan)).clip(upper=1).fillna(0), axis=0)
     raw = raw.clip(-0.40, 0.40)
@@ -672,13 +682,13 @@ def main() -> None:
         raise ValueError("Complete funding history is required for every portfolio asset")
     commissions = pd.read_csv(INPUTS / "commission_rates.csv").set_index("symbol")
     maker = commissions["maker"].reindex(symbols).fillna(.0002)
-    taker = commissions["taker"].reindex(symbols).fillna(.0004)
-    same, midnight = funding_coefficients(portfolio_prices, events)
+    taker = commissions["taker"].reindex(symbols).fillna(.0005)
+    same, midnight = funding_coefficients(portfolio_prices, events, open_prices=open_prices)
     tradable = funding_tradability_mask(portfolio_prices.index, symbols, events)
-    close_returns = portfolio_prices.pct_change(fill_method=None).fillna(0)
+    close_returns = portfolio_prices.pct_change(fill_method=None)
     open_returns = open_prices.shift(-1).div(open_prices).sub(1).fillna(0)
     volatility_cache = {window: close_returns.rolling(window, min_periods=window).std() * np.sqrt(365) for window in VOL_WINDOWS}
-    folds = fold_definitions(portfolio_prices.index)
+    folds = fold_definitions(portfolio_prices.index, purge_days=1)
     variants = [(item["id"], item.get("training_history_days")) for item in locked["methodology_variants"]]
 
     candidate_path = OUT / "candidate_score_ledger.parquet"
@@ -740,7 +750,10 @@ def main() -> None:
                 family_name = f"{family}_ensemble"
                 bucket = stitched.setdefault(family_name, {"held": pd.DataFrame(0.0, index=portfolio_prices.index, columns=symbols)})
                 bucket["held"].loc[fold_mask] = family_held[family].loc[fold_mask]
-            combined = (family_held["time_series"] + family_held["breakout"]) / 2
+            combined = equal_risk_held([
+                (simulation_from_held(held, open_returns, same, midnight, maker, taker), 0.20)
+                for held in family_held.values()
+            ])
             bucket = stitched.setdefault("combined_50_50", {"held": pd.DataFrame(0.0, index=portfolio_prices.index, columns=symbols)})
             bucket["held"].loc[fold_mask] = combined.loc[fold_mask]
 

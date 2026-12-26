@@ -110,6 +110,44 @@ def frame_digest(frame: pd.DataFrame) -> str:
     return hashlib.sha256(hashed).hexdigest()
 
 
+def _ic_horizon_returns(opens: pd.DataFrame, horizon: int, close_prices: pd.DataFrame | None):
+    """Return next-open outcomes and the bar at which each outcome is realized."""
+    entry = opens.shift(-1)
+    exit_price = opens.shift(-(horizon + 1))
+    n = len(opens)
+    rows = np.arange(n)[:, None]
+    maturity = rows + horizon + 1
+    if close_prices is not None:
+        # Stop at the first spell boundary, even if the ticker is later reused.
+        # The final panel row is censored, never an inferred liquidation.
+        live = np.isfinite(opens.to_numpy())
+        terminal = live & ~np.roll(live, -1, axis=0)
+        terminal[-1] = False
+        ends = np.minimum.accumulate(np.where(terminal, rows, n)[::-1], axis=0)[::-1]
+        ends = np.vstack([ends[1:], np.full((1, opens.shape[1]), n)])
+        early = (ends < maturity) & (ends < n)
+        close = close_prices.reindex_like(opens).to_numpy()
+        proceeds = np.take_along_axis(close, ends.clip(max=n-1), axis=0)
+        exit_price = exit_price.mask(early, proceeds)
+        maturity = np.minimum(maturity, ends)
+    outcomes = exit_price.div(entry).sub(1)
+    return outcomes.where(np.isfinite(outcomes) & np.isfinite(entry)), maturity
+
+
+def _ic_correlations(component, outcomes, common):
+    if common:
+        valid = np.isfinite(component) & np.isfinite(outcomes)
+        component, outcomes = component.where(valid), outcomes.where(valid)
+    result = np.full(len(component), np.nan)
+    enough = (component.notna() & outcomes.notna()).sum(axis=1) >= 5
+    if enough.any():
+        result[enough] = row_correlation(
+            component.loc[enough].rank(axis=1, pct=True).to_numpy(),
+            outcomes.loc[enough].rank(axis=1, pct=True).to_numpy(),
+        )
+    return result
+
+
 def ic_weighted_forecast(
     scaled_components: np.ndarray,
     prices: pd.DataFrame,
@@ -117,24 +155,22 @@ def ic_weighted_forecast(
     horizons: tuple[int, ...],
     *,
     history_days: int | None,
+    membership: pd.DataFrame | None = None,
+    close_prices: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Causal, quarterly cross-sectional IC weights with optional trailing history."""
     index, columns = prices.index, prices.columns
     rule_count = scaled_components.shape[2]
-    component_ranks = np.stack(
-        [
-            pd.DataFrame(scaled_components[:, :, rule], index=index, columns=columns)
-            .rank(axis=1, pct=True)
-            .to_numpy(float)
-            for rule in range(rule_count)
-        ],
-        axis=2,
-    )
-    future_ranks = {
-        horizon: outcome_prices.shift(-(horizon + 1)).div(outcome_prices.shift(-1)).sub(1)
-        .rank(axis=1, pct=True).to_numpy(float)
-        for horizon in horizons
-    }
+    common = membership is not None
+    if common:
+        eligible = membership.reindex_like(prices).fillna(False).to_numpy(bool)
+        scaled_components = np.where(eligible[:, :, None], scaled_components, np.nan)
+    components = [pd.DataFrame(scaled_components[:, :, rule], index=index, columns=columns)
+                  for rule in range(rule_count)]
+    labels = {h: _ic_horizon_returns(outcome_prices.reindex_like(prices), h, close_prices)
+              for h in horizons}
+    daily = {(r, h): _ic_correlations(component, outcome, common)
+             for r, component in enumerate(components) for h, (outcome, _) in labels.items()}
     steps = np.full((len(index), rule_count), np.nan)
     equal = np.ones(rule_count) / rule_count
     quarterly = []
@@ -151,10 +187,14 @@ def ic_weighted_forecast(
             horizon_ics = []
             for horizon in horizons:
                 usable = max(location - horizon - 1, history_start)
-                correlations = row_correlation(
-                    component_ranks[history_start:usable, :, rule],
-                    future_ranks[horizon][history_start:usable],
-                )
+                correlations = daily[rule, horizon][history_start:usable]
+                if close_prices is not None and usable < location:
+                    # In the unfinished tail, rank only already liquidated spells.
+                    outcomes, maturity = labels[horizon]
+                    tail = slice(usable, location)
+                    realized = outcomes.iloc[tail].where(maturity[tail] < location)
+                    partial = _ic_correlations(components[rule].iloc[tail], realized, True)
+                    correlations = np.concatenate([correlations, partial])
                 finite = correlations[np.isfinite(correlations)]
                 horizon_ics.append(float(finite.mean()) if len(finite) else np.nan)
             finite_ics = [value for value in horizon_ics if np.isfinite(value)]
@@ -162,7 +202,8 @@ def ic_weighted_forecast(
         raw = np.asarray(scores, float)
         fitted = raw / raw.sum() if raw.sum() > 0 else equal
         weights = capped_simplex(0.20 * fitted + 0.80 * equal, 0.25)
-        steps[min(location + 1, len(index) - 1)] = weights
+        if location + 1 < len(index):
+            steps[location + 1] = weights
     weights = pd.DataFrame(steps, index=index).ffill().fillna(pd.Series(equal))
     weights = weights.ewm(span=125, adjust=False).mean()
     weights = weights.div(weights.sum(axis=1), axis=0).to_numpy(float)
@@ -173,6 +214,32 @@ def ic_weighted_forecast(
         numerator, denominator, out=np.full(numerator.shape, np.nan), where=denominator > 0
     )
     return pd.DataFrame(np.clip(final, -20, 20), index=index, columns=columns)
+
+
+def equal_component_forecast(scaled: np.ndarray, prices: pd.DataFrame, scheme: str) -> pd.DataFrame:
+    if scheme not in {"no_2_8_equal4", "equal_all5"} or scaled.shape[2] != 5:
+        raise ValueError("Expected five EWMAC rules and a supported equal-weight scheme")
+    active = scaled[:, :, 1:] if scheme == "no_2_8_equal4" else scaled
+    counts = np.isfinite(active).sum(axis=2)
+    values = np.divide(np.nansum(active, axis=2), counts, out=np.full(prices.shape, np.nan), where=counts > 0)
+    return pd.DataFrame(values, index=prices.index, columns=prices.columns)
+
+
+def cross_sectional_targets(raw, returns, volatility, cap, lookback, *, target_vol=0.20,
+                            dollar_neutral=False, beta_neutral=False, betas=None, tradable=None,
+                            min_vol_floor=0.0, target_ema_span=1, trade_buffer_width=0.0):
+    """Return close-time targets and trades using trailing, close-to-close returns."""
+    from momo_bot.research.portfolio import apply_trade_buffer, smooth_target_weights
+    if beta_neutral and betas is None:
+        betas = rolling_betas(returns, lookback=lookback)
+    unit = fast_risk_unit(raw, returns, volatility, cap, lookback, tradable=tradable,
+                          dollar_neutral=dollar_neutral, beta_neutral=beta_neutral,
+                          betas=betas, min_vol_floor=min_vol_floor)
+    desired = smooth_target_weights(unit * target_vol, target_ema_span)
+    # The drift from close t-1 to t uses the trailing return labelled t.
+    return apply_trade_buffer(desired, returns.shift(-1), buffer_width=trade_buffer_width,
+                              tradable=tradable, dollar_neutral=dollar_neutral,
+                              betas=betas if beta_neutral else None)
 
 
 def cross_sectional_constructions(
@@ -367,8 +434,8 @@ def scan_phase(
                 rows = []
                 for cap in TICKER_CAPS:
                     unit = fast_risk_unit(
-                        model.forecast, close_returns, volatility_cache[risk_window], cap, risk_window
-                    ).where(tradable, 0.0).to_numpy(float)
+                        model.forecast, close_returns, volatility_cache[risk_window], cap, risk_window, tradable=tradable
+                    ).to_numpy(float)
                     for frequency in REBALANCES:
                         if model.config["rank_buffer"] and frequency != "weekly":
                             continue
@@ -511,8 +578,8 @@ def reconstruct(
             for cap, block in rows.groupby("ticker_risk_cap"):
                 risk_window = int(model.config["volatility_window"])
                 unit = fast_risk_unit(
-                    model.forecast, close_returns, volatility_cache[risk_window], float(cap), risk_window
-                ).where(tradable, 0.0).to_numpy(float)
+                    model.forecast, close_returns, volatility_cache[risk_window], float(cap), risk_window, tradable=tradable
+                ).to_numpy(float)
                 for row in block.itertuples():
                     sim = simulate_arrays(
                         unit, portfolio_prices.index, *arrays,
@@ -606,7 +673,10 @@ def write_rolling_outputs(
                 f"{family}_ensemble", {"held": pd.DataFrame(0.0, index=index, columns=columns)}
             )
             bucket["held"].loc[mask] = family_held[family].loc[mask]
-        combination = (family_held["xs_momentum"] + family_held["xs_breakout"]) / 2.0
+        combination = equal_risk_held([
+            (simulation_from_held(held, open_returns, same, midnight, maker, taker), 0.20)
+            for held in family_held.values()
+        ])
         bucket = stitched.setdefault(
             "xs_combined_50_50", {"held": pd.DataFrame(0.0, index=index, columns=columns)}
         )
@@ -686,18 +756,18 @@ def main() -> None:
     )
     events = pd.read_parquet(INPUTS / "funding_events.parquet")
     events["funding_time"] = pd.to_datetime(events["funding_time"], utc=True)
-    same, midnight = funding_coefficients(portfolio_prices, events)
+    same, midnight = funding_coefficients(portfolio_prices, events, open_prices=open_prices)
     tradable = funding_tradability_mask(portfolio_prices.index, symbols, events)
     commissions = pd.read_csv(INPUTS / "commission_rates.csv").set_index("symbol")
     maker = commissions.maker.reindex(symbols).fillna(0.0002)
-    taker = commissions.taker.reindex(symbols).fillna(0.0004)
-    close_returns = portfolio_prices.pct_change(fill_method=None).fillna(0.0)
+    taker = commissions.taker.reindex(symbols).fillna(0.0005)
+    close_returns = portfolio_prices.pct_change(fill_method=None)
     open_returns = open_prices.shift(-1).div(open_prices).sub(1).fillna(0.0)
     volatility_cache = {
         window: close_returns.rolling(window, min_periods=window).std() * np.sqrt(365)
         for window in VOL_WINDOWS
     }
-    folds = fold_definitions(portfolio_prices.index)
+    folds = fold_definitions(portfolio_prices.index, purge_days=1)
 
     standard_path = OUT / "standard_holdout_candidate_scores.parquet"
     if args.rolling_only:

@@ -9,6 +9,7 @@ import time
 import warnings
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from urllib3.exceptions import InsecureRequestWarning
 
@@ -64,26 +65,115 @@ def _normalise_index(frame: pd.DataFrame) -> pd.DataFrame:
     return result.loc[~result.index.duplicated(keep="last")].sort_index()
 
 
+def _historical_gaps(times, start, interval_hours):
+    # The current exchange cadence is not a history of interval changes.
+    return times.le(start) & times.diff().gt(pd.Timedelta(hours=max(8, interval_hours)))
+
+
+def _funding_complete(funding: pd.DataFrame, symbol: str, required: pd.Timestamp, interval_hours: int) -> bool:
+    if interval_hours <= 0 or 24 % interval_hours:
+        raise ValueError(f"Unsupported Binance funding interval for {symbol}: {interval_hours}")
+    start = pd.to_datetime(required, utc=True).normalize()
+    expected = pd.date_range(start, start + pd.Timedelta(days=1), freq=f"{interval_hours}h", inclusive="left")
+    rows = funding.loc[funding["symbol"].eq(symbol)].sort_values("funding_time")
+    times = pd.to_datetime(rows["funding_time"], utc=True).dt.round("min")
+    rates = pd.to_numeric(rows["funding_rate"], errors="coerce")
+    if "mark_price" not in rows:
+        return False
+    marks = pd.to_numeric(rows["mark_price"], errors="coerce")
+    marked = (np.isfinite(marks) & marks.gt(0)).fillna(False)
+    valid = marked & np.isfinite(rates).fillna(False)
+    history = (times < start) & marked.cummax()
+    return (expected.isin(times[valid]).all()
+            and valid[history].all()
+            and not _historical_gaps(times, start, interval_hours).any())
+
+
+def _merge_funding(funding, additions):
+    keys = ["symbol", "funding_time"]
+    rows = pd.concat([funding, *additions], ignore_index=True)
+    marks = pd.to_numeric(rows["mark_price"], errors="coerce")
+    valid = np.isfinite(marks) & marks.gt(0)
+    # Keep the latest rate, but retain the last valid mark and its provenance.
+    fields = [c for c in ("mark_price", "mark_price_source") if c in rows]
+    repaired = rows.loc[valid].drop_duplicates(keys, keep="last").set_index(keys)
+    latest = rows.drop_duplicates(keys, keep="last").set_index(keys)
+    latest.loc[repaired.index, fields] = repaired[fields]
+    return latest.sort_index().reset_index()
+
+
+def _coverage_start(frame: pd.DataFrame, symbol: str, required: pd.Timestamp,
+                    prices: pd.DataFrame | None = None) -> pd.Timestamp | None:
+    if symbol not in frame or frame[symbol].first_valid_index() is None:
+        return pd.Timestamp("2019-01-01")
+    series = pd.to_numeric(frame[symbol], errors="coerce")
+    series = series.where(series.gt(0) & series.lt(float("inf")))
+    first = series.first_valid_index()
+    if first is None:
+        return pd.Timestamp("2019-01-01")
+    if prices is not None and symbol in prices:
+        first_close = prices[symbol].first_valid_index()
+        if first_close is not None and first > first_close:
+            return first_close
+    expected = pd.date_range(first, required, freq="D")
+    missing = series.reindex(expected).isna()
+    return expected[missing][0] if missing.any() else None
+
+
+def validate_refreshed_snapshot(snapshot, required: pd.Timestamp) -> None:
+    if snapshot.manifest.get("refresh_error"):
+        raise RuntimeError("XSec20 model rebuild failed; refusing cached fallback publication")
+    if snapshot.manifest.get("config_id") != CONFIG_ID:
+        raise RuntimeError(f"Unexpected XSec20 configuration: {snapshot.manifest.get('config_id')}")
+    cutoff = pd.to_datetime(snapshot.manifest["data_cutoff"], utc=True).tz_localize(None)
+    if cutoff != required:
+        raise RuntimeError(f"XSec20 rebuild cutoff {cutoff} does not equal required candle {required}")
+
+
 def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: bool) -> dict:
     required = expected_last_complete_open_time("1d")
     members = _members()
-    prices = _normalise_index(pd.read_pickle(PRICE_PATH))
-    opens = _normalise_index(pd.read_parquet(OPEN_PATH))
+    staging = {path: path.with_name(path.name + ".staging") for path in (PRICE_PATH, OPEN_PATH, FUNDING_PATH)}
+
+    def source(path):
+        partial = staging[path]
+        return partial if partial.exists() and partial.stat().st_mtime_ns >= path.stat().st_mtime_ns else path
+
+    prices = _normalise_index(pd.read_pickle(source(PRICE_PATH)))
+    opens = _normalise_index(pd.read_parquet(source(OPEN_PATH)))
     symbols = sorted(set(prices.columns) | set(members)) if full_price_universe else members
     client = get_binance_client()
     failed: dict[str, str] = {}
-
-    for number, symbol in enumerate(symbols, 1):
-        last_close = prices[symbol].last_valid_index() if symbol in prices else None
-        last_open = opens[symbol].last_valid_index() if symbol in opens else None
-        close_is_fresh = last_close is not None and pd.Timestamp(last_close) >= required
-        open_is_fresh = symbol not in members or (
-            last_open is not None and pd.Timestamp(last_open) >= required
-        )
-        if close_is_fresh and open_is_fresh:
+    exchange = {row["symbol"]: row for row in client.futures_exchange_info()["symbols"]}
+    get_funding_info = getattr(client, "futures_v1_get_funding_info", None)
+    funding_info = (
+        get_funding_info() if get_funding_info is not None
+        else client._request_futures_api("get", "fundingInfo")
+    )
+    funding_intervals = {
+        row["symbol"]: int(row["fundingIntervalHours"])
+        for row in funding_info
+    }
+    terminal = {}
+    required_symbols = []
+    for symbol in symbols:
+        status = exchange.get(symbol, {}).get("status")
+        if symbol in members and status != "TRADING":
+            failed[symbol] = f"Required portfolio contract status is not TRADING: {status}"
             continue
-        starts = [pd.Timestamp(value) for value in (last_close, last_open) if value is not None]
-        start = min(starts) if starts else pd.Timestamp("2019-01-01")
+        if symbol not in members and status in {"SETTLING", "CLOSE", "DELIVERED", "PRE_SETTLE"}:
+            terminal[symbol] = status
+        elif symbol not in members and symbol not in exchange and symbol in prices and pd.to_numeric(prices[symbol], errors="coerce").gt(0).any():
+            terminal[symbol] = "NOT_LISTED"
+        else:
+            required_symbols.append(symbol)
+    for number, symbol in enumerate(required_symbols, 1):
+        close_start = _coverage_start(prices, symbol, required)
+        open_start = _coverage_start(opens, symbol, required, prices) if symbol in members else None
+        starts = [value for value in (close_start, open_start) if value is not None]
+        if not starts:
+            continue
+        start = min(starts)
         try:
             klines = get_fresh_lookback_df(symbol, start, freq="1d", client=client)
             if klines.empty:
@@ -106,33 +196,27 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
 
     prices = prices.apply(pd.to_numeric, errors="coerce").sort_index()
     opens = opens.apply(pd.to_numeric, errors="coerce").sort_index()
-    missing_close = [
-        symbol
-        for symbol in members
-        if symbol not in prices or prices[symbol].last_valid_index() is None
-        or pd.Timestamp(prices[symbol].last_valid_index()) < required
-    ]
-    missing_open = [
-        symbol
-        for symbol in members
-        if symbol not in opens or opens[symbol].last_valid_index() is None
-        or pd.Timestamp(opens[symbol].last_valid_index()) < required
-    ]
-    if missing_close or missing_open:
-        raise RuntimeError(
-            "Daily XSec20 inputs are incomplete; previous files were retained. "
-            f"close={missing_close[:12]}, open={missing_open[:12]}, failures={dict(list(failed.items())[:5])}"
-        )
-
+    missing_close = [symbol for symbol in required_symbols if _coverage_start(prices, symbol, required) is not None]
+    missing_open = [symbol for symbol in members if _coverage_start(opens, symbol, required, prices) is not None]
     funding_added = 0
-    funding = pd.read_parquet(FUNDING_PATH)
+    funding = pd.read_parquet(source(FUNDING_PATH))
     funding["funding_time"] = pd.to_datetime(funding["funding_time"], utc=True)
     if include_funding:
         additions = []
         now = pd.Timestamp.now(tz="UTC")
         for number, symbol in enumerate(members, 1):
+            if symbol not in required_symbols:
+                continue
             existing = funding.loc[funding["symbol"].eq(symbol), "funding_time"]
-            start = existing.max() + pd.Timedelta(milliseconds=1) if not existing.empty else pd.Timestamp("2019-01-01", tz="UTC")
+            ordered = existing.sort_values().dt.round("min")
+            gaps = _historical_gaps(ordered, required.tz_localize("UTC"), funding_intervals.get(symbol, 8))
+            gap_start = ordered.shift(1).loc[gaps].min() if gaps.any() else pd.NaT
+            start = (
+                gap_start + pd.Timedelta(milliseconds=1) if pd.notna(gap_start)
+                else existing.max() + pd.Timedelta(milliseconds=1) if not existing.empty
+                else pd.Timestamp("2019-01-01", tz="UTC")
+            )
+            start = min(start, required.tz_localize("UTC"))
             if start >= now:
                 continue
             try:
@@ -151,22 +235,47 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
             time.sleep(0.02)
         if additions:
             funding_added = sum(len(frame) for frame in additions)
-            funding = pd.concat([funding, *additions], ignore_index=True)
-            funding = funding.drop_duplicates(["symbol", "funding_time"], keep="last")
-            funding = funding.sort_values(["symbol", "funding_time"])
+            funding = _merge_funding(funding, additions)
 
-    # Publish only after the required close/open coverage has passed. The model
-    # service detects these mtimes and rebuilds its immutable runtime snapshot.
-    _atomic_pickle(prices, PRICE_PATH)
-    _atomic_parquet(opens, OPEN_PATH)
+    _atomic_pickle(prices, staging[PRICE_PATH])
+    _atomic_parquet(opens, staging[OPEN_PATH])
     if include_funding:
-        _atomic_parquet(funding, FUNDING_PATH, index=False)
+        _atomic_parquet(funding, staging[FUNDING_PATH], index=False)
+    funding_missing = [
+        symbol for symbol in members
+        if not _funding_complete(funding, symbol, required, funding_intervals.get(symbol, 8))
+    ]
+    report = {
+        "required_candle": required.isoformat(),
+        "missing_close": missing_close,
+        "missing_open": missing_open,
+        "missing_funding": funding_missing,
+        "terminal_symbols": terminal,
+        "funding_interval_hours": {symbol: funding_intervals.get(symbol, 8) for symbol in members},
+        "failures": failed,
+        "status": "incomplete" if missing_close or missing_open or funding_missing or failed else "complete",
+    }
+    report_path = INPUTS / "refresh_coverage.json"
+    temporary = report_path.with_name(f".{report_path.name}.{os.getpid()}.tmp")
+    if report["status"] == "complete":
+        # Readers must reject an interrupted multi-file promotion.
+        temporary.write_text(json.dumps({**report, "status": "promoting"}), encoding="utf-8")
+        os.replace(temporary, report_path)
+        for live, partial in staging.items():
+            if live != FUNDING_PATH or include_funding or source(live) == partial:
+                os.replace(partial, live)
+            else:
+                partial.unlink(missing_ok=True)
+    temporary.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    os.replace(temporary, report_path)
+    if report["status"] != "complete":
+        raise RuntimeError(f"Daily XSec20 inputs are incomplete; partial progress retained: {json.dumps(report)}")
     return {
         "required_candle": required.isoformat(),
         "model_symbols": len(members),
         "price_symbols": len(symbols),
         "funding_events_added": funding_added,
-        "non_blocking_failures": failed,
+        "coverage": report,
     }
 
 
@@ -199,6 +308,7 @@ def main() -> None:
             ],
             cwd=ROOT,
             check=True,
+            timeout=3600,
         )
 
     refresh = refresh_daily_market_inputs(
@@ -206,6 +316,7 @@ def main() -> None:
         include_funding=not args.skip_funding,
     )
     snapshot = XSec20Service(root=ROOT).get_snapshot(refresh=True)
+    validate_refreshed_snapshot(snapshot, pd.Timestamp(refresh["required_candle"]))
     output = {
         **refresh,
         "config_id": snapshot.manifest["config_id"],
@@ -213,8 +324,6 @@ def main() -> None:
         "validation_net_sharpe": snapshot.manifest["validation_net_sharpe"],
         "holdout_net_sharpe": snapshot.manifest["holdout_net_sharpe"],
     }
-    if output["config_id"] != CONFIG_ID:
-        raise RuntimeError(f"Unexpected XSec20 configuration: {output['config_id']}")
     print(json.dumps(output, indent=2, default=str))
 
 
