@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "generator": "scripts/xsec20_turning_research.py",
+  "offline": true,
+  "model": "xsm_ic20_dollar_neutral_vol60",
+  "config_id": "cc09fe90ed5150b8a67f",
+  "snapshot_cutoff": "2026-10-03T00:00:00",
+  "ohlc_common_cutoff": "2026-09-06 00:00:00+00:00",
+  "assets": [
+    "BTC",
+    "ETH",
+    "SOL",
+    "HYPE",
+    "XRP",
+    "XLM",
+    "ZEC",
+    "DOGE",
+    "WIF"
+  ],
+  "horizons": [
+    1,
+    3,
+    7,
+    14,
+    30,
+    60
+  ],
+  "round_trip_cost": 0.0018,
+  "input_hashes": {
+    "data_store\\xsec20_runtime\\ticker_history.parquet": "b125c070a408ea31290f91e64d001ae5ad874f00d3056617b9f91633c6596c41",
+    "data_store\\xsec20_runtime\\portfolio_daily.parquet": "e6d23dacb5c1285b2768188498049bd7eafc2c2e0bdb64a7061b714ef9fe85a3",
+    "data_store\\xsec20_runtime\\manifest.json": "b59ae35583345f2f686bc02496972c063bed55e9e59923b0f35eeecb8e9c1795",
+    "reports\\momentum_turning_points\\data\\BTCUSDT_1d.csv": "eb9bff6cf88fd0eb3a523a3f122352fa2f9bfd22a10cf9850f0600b6928830ed",
+    "reports\\momentum_turning_points\\data\\ETHUSDT_1d.csv": "cf6a02ff0fbfa31df811c5384e1634a9ed6efb05b7b09d0bceebff4c529e6bad",
+    "reports\\momentum_turning_points\\data\\SOLUSDT_1d.csv": "6fa688f0ec2d26333bf41175469eefac2f2e0c558a8138bd84fc5e4db19e638a",
+    "reports\\momentum_turning_points\\data\\HYPEUSDT_1d.csv": "4dd5e807d4302c3032cf56025c3697cab01457a05ecb50236937d4eb70f89258",
+    "reports\\momentum_turning_points\\data\\XRPUSDT_1d.csv": "3cf84611c395ed1ebdc94572627bcbe326a86362ab20ebd61e8f0b3850f22725",
+    "reports\\momentum_turning_points\\data\\XLMUSDT_1d.csv": "f70d41fa52df3143bd5fd01bb3f41455b2860fe77e37020dc021c5286f421f3e",
+    "reports\\momentum_turning_points\\data\\ZECUSDT_1d.csv": "a7cf5a6306d29072271a56d0f0df1c0c4ed1fc778482f59f43167ec583cf479a",
+    "reports\\momentum_turning_points\\data\\DOGEUSDT_1d.csv": "8eda572200c22ba5081724d87ce91685099dbf8f98f9819fc93c9698f04025b7",
+    "reports\\momentum_turning_points\\data\\WIFUSDT_1d.csv": "36d5c9435c56bf6b617856b92e3d51bd71a111437f53b8f99154aa04f2f5ca48"
+  },
+  "limitations": [
+    "retrospective evidence",
+    "current-membership historical universe",
+    "component forecasts absent from archive",
+    "reversal proxy excludes per-asset funding"
+  ]
+}

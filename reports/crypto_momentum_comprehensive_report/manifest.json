@@ -1,0 +1,129 @@
+{
+  "page": "crypto_momentum_comprehensive_report.html",
+  "page_sha256": "5ba92e2e79a8727d77e65a0580538c53d7eb2d8370ae786ad52e6ff9367295ff",
+  "build_date": "2026-12-26",
+  "data_cutoff": "2026-12-21",
+  "result_window": [
+    "2022-01-01",
+    "2026-12-20"
+  ],
+  "rebuild_command": "python reports/crypto_momentum_comprehensive_report/scripts/build_report.py",
+  "theme_version": "1.0",
+  "versions": {
+    "python": "3.11.9",
+    "pandas": "2.2.3",
+    "pyarrow": "21.0.0",
+    "numpy": "2.2.6",
+    "matplotlib": "3.10.1"
+  },
+  "inputs": [
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/content/00_summary.md",
+      "sha256": "c1d0f4cad0259126787988c8e73658e609a4995ca80acdbed072ccfe458c17b5"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/content/10_part1.md",
+      "sha256": "9117f0c674a17dd8fc72e22ec273b723fbc83a7e892d8219496f73f88832f8df"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/content/20_part2.md",
+      "sha256": "8f1c70e3f40b1492da2b9aae06502f19c2e63e7fc2e386b59fab1729d22d23f2"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/content/30_part3.md",
+      "sha256": "ce0d34b4dd234c53a95920b99a896ada24ec256d688939affaf812b9aae2029b"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/content/90_sources.md",
+      "sha256": "e116871e64c0e33f350b84824ac3f1782a32cc8babc7e6814895985a97817590"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig01_pit_universe_survivorship.png",
+      "sha256": "e1c51c0ee6c90ad19898497da9e25de885ca0dab1989026d6ad29ef7209f159e"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig02_survivorship_sharpe_collapse.png",
+      "sha256": "770669474e77a899225b15af9fa6a6562b35c08c9fea0abb862246860b308af7"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig03_research_progression_equity.png",
+      "sha256": "1688736678018270e2340aeb9a14bf9c04c62db7acea69c5915c96c84c0f64f1"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig04_sleeve_equity_and_correlation.png",
+      "sha256": "2971513aaa4ad6e06005bf1a7f630bdce982f26aa56b22e49a57e48fd70b5bc5"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig05_regime_and_annual_heatmap.png",
+      "sha256": "b57b9f8c9a4744c6085efa20ac6766be9dcba66f2029467746c7a6589ca6485b"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig06_xs_grid_and_funding.png",
+      "sha256": "a59dcaf7c780753b404212aac0b43c6731ff84e115e01e8a6fc1e7ff88f12a6b"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig07_ts_ablation_and_walkforward.png",
+      "sha256": "7e066d79f576206a1220bdf3255b34d5f5a429d41ef68f4c616c8b9981b1f72a"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig08_pairs_architecture.png",
+      "sha256": "fd1749371ec1976a74ba39716a4f3efdfea87a346088d56ba6e3fe24fb25cef3"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig09_cost_filter_and_paxg_impact.png",
+      "sha256": "40e980f592ee4e2e36295d5c27c07aadfbcac05873b95fd302fa219c02af23a1"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig10_costs_slippage_and_netting.png",
+      "sha256": "5077aca78410c37d53fa8fe778650da20dff26396711937824e176c9642d088a"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig11_ticker_sharpe_and_persistence.png",
+      "sha256": "fe7787ed4201b6ac5046bf53e1c8cc8ecb8a2304714db23f55758eaf29a8f469"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig12_ticker_contributions_and_snapshot.png",
+      "sha256": "a39fcf41aa855c95db551420279dc359bd4b517884c67c464dceb5f77ee359a1"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig13_drawdown_and_months.png",
+      "sha256": "c4fb041402a71ee9f42b06a7d9be3979d5d0c0ee6f2b1fdfc81c4bcb39cfff38"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/figures/fig14_pairs_left_out.png",
+      "sha256": "52cfdaa1d89449f7fa5e91f30a90f1643155107010f16dd3fc5ebb99703e4edf"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/data/verified_metrics.json",
+      "sha256": "a5c600907465365a844ff84054fff46766bf0cd95e1827b5f0d7dc1e5fce9742"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/data/report_tables.md",
+      "sha256": "c826328b41970e6da8204aae4d9c8228673da787a34ee157924ed6b0e73613e2"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/data/extra_checks.json",
+      "sha256": "6a57ad59bc41f8a923610f522fd7012591643a77e5050605b6016f1b93a2e825"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/scripts/build_report.py",
+      "sha256": "614de193058aa91bfe1cf7c008a5850140c4e9911a22d576cdc8ada24c154c3e"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/scripts/report_page.css",
+      "sha256": "35c96cccefafa8564a1de7d9597d154e74478112fe1d239dea3d1ffc3f792487"
+    },
+    {
+      "path": "reports/crypto_momentum_comprehensive_report/scripts/report_page.js",
+      "sha256": "583dcebe01dc8e371b83a9d291ac6a8393e64f400492dd47a0d249e6c6b0b36e"
+    },
+    {
+      "path": "scripts/report_theme/report_theme.py",
+      "sha256": "035ed645c3510b2d552be6d152eb96c9b026058d8cab129f87e7dd6c2699c815"
+    },
+    {
+      "path": "scripts/report_theme/report.css",
+      "sha256": "f90c48ec3484682a4d9d78e95fdf061ec43f86975c9aeb2e5d777f83a2f17625"
+    }
+  ]
+}

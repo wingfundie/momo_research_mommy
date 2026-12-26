@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto momentum · Net performance and execution risk</title>
+<style>
+* { box-sizing: border-box }
+html, body, main, h2, h3, p, figure { margin: 0; padding: 0 }
+body {
+  font: 13px/1.45 var(--font-sans, system-ui), sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+main {
+  width: 100%;
+  max-width: 728px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  container-type: inline-size;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+article {
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--card-foreground);
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 6px;
+}
+h3 { font-size: 12px; font-weight: 600; line-height: 1.32; text-wrap: balance }
+strong { font-size: 30px; font-weight: 640; letter-spacing: -.04em; line-height: 1.15 }
+article p { font-size: 11.5px; line-height: 1.45; min-height: 2.9em; text-wrap: balance }
+article:last-child strong, .loss { color: var(--destructive) }
+h2 { font-size: 16px; letter-spacing: -.018em; line-height: 1.35; font-weight: 650; text-wrap: balance }
+p, figcaption, thead { color: var(--muted-foreground) }
+h2 + p { margin-top: 4px; font-size: 12px }
+figure { margin-top: 14px }
+svg { display: block; overflow: visible; width: 100%; font-size: 12px; fill: currentColor }
+.axis { fill: var(--muted-foreground); font-size: 11px }
+.grid { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges }
+.number { font-weight: 650 }
+.bars { margin-inline: 198px 17px; height: 295px }
+.bars svg { height: 295px }
+.short { display: none }
+.periods, .sensitivity { border-top: 1px solid var(--border); padding-top: 20px }
+.scroll { overflow-x: auto; margin-top: 10px }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; white-space: nowrap }
+th, td { text-align: right; padding: 9px 8px; border-bottom: 1px solid var(--border) }
+th:first-child { text-align: left; padding-left: 0 }
+th:last-child, td:last-child { padding-right: 2px; font-weight: 650 }
+thead th { font-size: 11.5px; font-weight: 550; vertical-align: bottom; line-height: 1.35 }
+tbody th { font-weight: 500 }
+tbody tr:nth-child(-n+2) th { font-weight: 650 }
+.gain { color: var(--success); font-weight: 600 }
+.note, figcaption { margin-top: 10px; font-size: 11.5px; line-height: 1.5 }
+.lines { height: 220px; margin-inline: 38px 175px }
+.lines svg { height: 220px }
+.series { stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round }
+.series circle { fill: var(--background); stroke-width: 2 }
+.leader { stroke: currentColor; stroke-width: 1.15 }
+.end { font-weight: 550 }
+figcaption { border-top: 1px solid var(--border); padding-top: 11px }
+@container (max-width: 575px) {
+  .long { display: none }
+  .short { display: inline }
+  .bars { margin-inline: 118px 14px }
+  .lines { margin-inline: 32px 137px }
+  svg, .axis { font-size: 11px }
+  .end { transform: translateX(-11px) }
+  .last { transform: translateX(-34px) }
+  .leader { transform: scaleX(.6); transform-box: fill-box; transform-origin: left center }
+  th:first-child { padding-right: 12px }
+  h2 { font-size: 15px }
+  .tiles { gap: 8px }
+}
+</style>
+</head>
+<body>
+<main>
+<section class="tiles" aria-label="Full-window results and fill stress">
+<article><h3>Three-Sleeve v3 Sharpe</h3><strong>0.75</strong><p>SE 0.44 · DSR 0.56</p></article>
+<article><h3>Annual Compound Return</h3><strong>13.1%</strong><p>Max DD −27.1%&nbsp;· Vol 18.7%</p></article>
+<article><h3>Two-Sleeve (No Pairs)</h3><strong>0.76</strong><p>No hand-picked pairs</p></article>
+<article><h3>1-Day Late Fill Stress</h3><strong>0.49</strong><p>Δ −0.26 · 95% [−0.42, −0.10]</p></article>
+</section>
+<section aria-labelledby="builds">
+<h2 id="builds">Net Sharpe Across Builds, Sleeves &amp; Key Stress Tests</h2>
+<p>Annualized net Sharpe · 1 Jan 2022–20 Dec 2026, 0.05% fee + 5 bps slippage</p>
+<figure class="bars">
+<svg width="100%" height="295" role="img" aria-labelledby="bar-title bar-desc">
+<title id="bar-title">Net Sharpe by strategy and stress test</title>
+<desc id="bar-desc">Two-Sleeve v3 (XS + TS/BO) 0.76; Three-Sleeve v3 (Current) 0.75; Three-Sleeve v2 + PAXG 0.64; Three-Sleeve v2 (No Gold) 0.63; Cross-Sectional Sleeve (XS) 0.64; Three-Sleeve w/o ZEC/BTC 0.58; Trend &amp; Breakout (TS/BO) 0.56; Three-Sleeve, 1-Day Late Fill 0.49; Pairs Sleeve (5 BTC Crosses) 0.39; Bitcoin Buy &amp; Hold 0.26.</desc>
+<line class="grid" x1="0%" x2="0%" y1="2" y2="268"/><text class="axis" x="0%" y="287" text-anchor="middle">0.00</text>
+<line class="grid" x1="25%" x2="25%" y1="2" y2="268"/><text class="axis" x="25%" y="287" text-anchor="middle">0.25</text>
+<line class="grid" x1="50%" x2="50%" y1="2" y2="268"/><text class="axis" x="50%" y="287" text-anchor="middle">0.50</text>
+<line class="grid" x1="75%" x2="75%" y1="2" y2="268"/><text class="axis" x="75%" y="287" text-anchor="middle">0.75</text>
+<line class="grid" x1="100%" x2="100%" y1="2" y2="268"/><text class="axis" x="100%" y="287" text-anchor="middle">1.00</text>
+<g>
+  <title>Two-Sleeve v3 (XS + TS/BO) · 0.76</title>
+  <text class="long" x="-12" y="18" text-anchor="end">Two-Sleeve v3 (XS + TS/BO)</text>
+  <text class="short" x="-9" y="18" text-anchor="end">Two-Sleeve v3</text>
+  <rect y="7" width="75.7145396%" height="14" rx="2" fill="var(--chart-1)"/>
+  <text class="number" x="75.7145396%" dx="8" y="18">0.76</text>
+</g>
+<g>
+  <title>Three-Sleeve v3 (Current) · 0.75</title>
+  <text class="long" x="-12" y="44" text-anchor="end">Three-Sleeve v3 (Current)</text>
+  <text class="short" x="-9" y="44" text-anchor="end">Three-Sleeve v3</text>
+  <rect y="33" width="75.1999516%" height="14" rx="2" fill="var(--chart-1)"/>
+  <text class="number" x="75.1999516%" dx="8" y="44">0.75</text>
+</g>
+<g>
+  <title>Three-Sleeve v2 + PAXG · 0.64</title>
+  <text class="long" x="-12" y="70" text-anchor="end">Three-Sleeve v2 + PAXG</text>
+  <text class="short" x="-9" y="70" text-anchor="end">v2 + PAXG</text>
+  <rect y="59" width="64.4010250%" height="14" rx="2" fill="var(--chart-3)"/>
+  <text class="number" x="64.4010250%" dx="8" y="70">0.64</text>
+</g>
+<g>
+  <title>Three-Sleeve v2 (No Gold) · 0.63</title>
+  <text class="long" x="-12" y="96" text-anchor="end">Three-Sleeve v2 (No Gold)</text>
+  <text class="short" x="-9" y="96" text-anchor="end">v2 (No Gold)</text>
+  <rect y="85" width="63.4413089%" height="14" rx="2" fill="var(--chart-3)"/>
+  <text class="number" x="63.4413089%" dx="8" y="96">0.63</text>
+</g>
+<g>
+  <title>Cross-Sectional Sleeve (XS) · 0.64</title>
+  <text class="long" x="-12" y="130" text-anchor="end">Cross-Sectional Sleeve (XS)</text>
+  <text class="short" x="-9" y="130" text-anchor="end">XS Sleeve</text>
+  <rect y="119" width="64.2903120%" height="14" rx="2" fill="var(--chart-2)"/>
+  <text class="number" x="64.2903120%" dx="8" y="130">0.64</text>
+</g>
+<g>
+  <title>Three-Sleeve w/o ZEC/BTC · 0.58</title>
+  <text class="long" x="-12" y="156" text-anchor="end">Three-Sleeve w/o ZEC/BTC</text>
+  <text class="short" x="-9" y="156" text-anchor="end">v3 w/o ZEC/BTC</text>
+  <rect y="145" width="57.8481143%" height="14" rx="2" fill="var(--chart-4)"/>
+  <text class="number" x="57.8481143%" dx="8" y="156">0.58</text>
+</g>
+<g>
+  <title>Trend &amp; Breakout (TS/BO) · 0.56</title>
+  <text class="long" x="-12" y="182" text-anchor="end">Trend &amp; Breakout (TS/BO)</text>
+  <text class="short" x="-9" y="182" text-anchor="end">TS/BO Sleeve</text>
+  <rect y="171" width="55.8027604%" height="14" rx="2" fill="var(--chart-2)"/>
+  <text class="number" x="55.8027604%" dx="8" y="182">0.56</text>
+</g>
+<g>
+  <title>Three-Sleeve, 1-Day Late Fill · 0.49</title>
+  <text class="long" x="-12" y="208" text-anchor="end">Three-Sleeve, 1-Day Late Fill</text>
+  <text class="short" x="-9" y="208" text-anchor="end">v3, 1-Day Late Fill</text>
+  <rect y="197" width="48.8831371%" height="14" rx="2" fill="var(--destructive)"/>
+  <text class="number" x="48.8831371%" dx="8" y="208">0.49</text>
+</g>
+<g>
+  <title>Pairs Sleeve (5 BTC Crosses) · 0.39</title>
+  <text class="long" x="-12" y="234" text-anchor="end">Pairs Sleeve (5 BTC Crosses)</text>
+  <text class="short" x="-9" y="234" text-anchor="end">Pairs Sleeve</text>
+  <rect y="223" width="38.9023446%" height="14" rx="2" fill="var(--chart-5)"/>
+  <text class="number" x="38.9023446%" dx="8" y="234">0.39</text>
+</g>
+<g>
+  <title>Bitcoin Buy &amp; Hold · 0.26</title>
+  <text class="long" x="-12" y="260" text-anchor="end">Bitcoin Buy &amp; Hold</text>
+  <text class="short" x="-9" y="260" text-anchor="end">Bitcoin Buy &amp; Hold</text>
+  <rect y="249" width="25.7937226%" height="14" rx="2" fill="var(--muted-foreground)"/>
+  <text class="number" x="25.7937226%" dx="8" y="260">0.26</text>
+</g>
+</svg>
+</figure>
+</section>
+<section class="periods" aria-labelledby="regimes">
+<h2 id="regimes">Net Sharpe by Market Regime</h2>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="regimes">
+<table aria-labelledby="regimes">
+<thead><tr><th scope="col">Strategy</th><th scope="col">2022–2023</th><th scope="col">2024–2025</th><th scope="col">Jan–Sep 2026</th><th scope="col">Sep–Dec 2026<br>(91d)</th><th scope="col">Full Window</th></tr></thead>
+<tbody>
+<tr><th scope="row">Three-Sleeve v3</th><td>0.21</td><td class="gain">1.36</td><td>0.80</td><td class="loss">−0.03</td><td>0.75</td></tr>
+<tr><th scope="row">Two-Sleeve v3</th><td>0.07</td><td class="gain">1.39</td><td>0.89</td><td>0.97</td><td>0.76</td></tr>
+<tr><th scope="row">XS Sleeve</th><td class="loss">−0.35</td><td class="gain">1.70</td><td class="gain">1.06</td><td class="loss">−1.66</td><td>0.64</td></tr>
+<tr><th scope="row">TS/BO Sleeve</th><td>0.50</td><td>0.41</td><td>0.48</td><td class="gain">2.35</td><td>0.56</td></tr>
+<tr><th scope="row">Pairs Sleeve</th><td>0.24</td><td>0.77</td><td>0.48</td><td class="loss">−2.22</td><td>0.39</td></tr>
+<tr><th scope="row">Bitcoin Buy &amp; Hold</th><td>0.20</td><td>1.00</td><td>0.00</td><td class="loss">−3.62</td><td>0.26</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">The 91-day estimate (21 Sep–20 Dec 2026) is noisy. Costs include a 0.05% fee and 5 bps slippage per side.</p>
+</section>
+<section class="sensitivity" aria-labelledby="slippage">
+<h2 id="slippage">Net Sharpe vs One-Way Slippage Assumption</h2>
+<p>5, 10, 15, and 25 bps per side · Fixed trades, 0.05% taker fee</p>
+<figure>
+<div class="lines">
+<svg width="100%" height="220" role="img" aria-labelledby="line-title line-desc">
+<title id="line-title">Net Sharpe as one-way slippage rises</title>
+<desc id="line-desc">At 5, 10, 15, 25 basis points per side. Two-Sleeve v3 0.76, 0.64, 0.53, 0.30; Three-Sleeve v3 0.75, 0.63, 0.51, 0.27; XS Sleeve 0.64, 0.49, 0.34, 0.04; TS/BO Sleeve 0.56, 0.50, 0.44, 0.32; Pairs Sleeve 0.39, 0.31, 0.23, 0.08.</desc>
+<line class="grid" x1="0" x2="100%" y1="188.0" y2="188.0"/><text class="axis" x="-9" y="192.0" text-anchor="end">0.00</text>
+<line class="grid" x1="0" x2="100%" y1="144.0" y2="144.0"/><text class="axis" x="-9" y="148.0" text-anchor="end">0.20</text>
+<line class="grid" x1="0" x2="100%" y1="100.0" y2="100.0"/><text class="axis" x="-9" y="104.0" text-anchor="end">0.40</text>
+<line class="grid" x1="0" x2="100%" y1="56.0" y2="56.0"/><text class="axis" x="-9" y="60.0" text-anchor="end">0.60</text>
+<line class="grid" x1="0" x2="100%" y1="12.0" y2="12.0"/><text class="axis" x="-9" y="16.0" text-anchor="end">0.80</text>
+<text class="axis" x="0%" y="210" text-anchor="middle">5</text>
+<text class="axis" x="25%" y="210" text-anchor="middle">10</text>
+<text class="axis" x="50%" y="210" text-anchor="middle">15</text>
+<text class="axis" x="100%" y="210" text-anchor="middle">25</text>
+<g class="series" color="var(--chart-1)">
+  <line x1="0%" x2="25%" y1="21.428" y2="46.4885"/>
+  <line x1="25%" x2="50%" y1="46.4885" y2="71.5478"/>
+  <line x1="50%" x2="100%" y1="71.5478" y2="121.6582"/>
+  <circle cx="0%" cy="21.428" r="4.3"><title>Two-Sleeve v3 · 5 bps · 0.76</title></circle>
+  <circle cx="25%" cy="46.4885" r="4.3"><title>Two-Sleeve v3 · 10 bps · 0.64</title></circle>
+  <circle cx="50%" cy="71.5478" r="4.3"><title>Two-Sleeve v3 · 15 bps · 0.53</title></circle>
+  <circle cx="100%" cy="121.6582" r="4.3"><title>Two-Sleeve v3 · 25 bps · 0.30</title></circle>
+</g>
+<g class="series" color="var(--chart-4)">
+  <line x1="0%" x2="25%" y1="22.5601" y2="49.2843" stroke-dasharray="5 4"/>
+  <line x1="25%" x2="50%" y1="49.2843" y2="76.0085" stroke-dasharray="5 4"/>
+  <line x1="50%" x2="100%" y1="76.0085" y2="129.4518" stroke-dasharray="5 4"/>
+  <circle cx="0%" cy="22.5601" r="2.6"><title>Three-Sleeve v3 · 5 bps · 0.75</title></circle>
+  <circle cx="25%" cy="49.2843" r="2.6"><title>Three-Sleeve v3 · 10 bps · 0.63</title></circle>
+  <circle cx="50%" cy="76.0085" r="2.6"><title>Three-Sleeve v3 · 15 bps · 0.51</title></circle>
+  <circle cx="100%" cy="129.4518" r="2.6"><title>Three-Sleeve v3 · 25 bps · 0.27</title></circle>
+</g>
+<g class="series" color="var(--chart-2)">
+  <line x1="0%" x2="25%" y1="46.5613" y2="79.7318"/>
+  <line x1="25%" x2="50%" y1="79.7318" y2="112.8912"/>
+  <line x1="50%" x2="100%" y1="112.8912" y2="179.168"/>
+  <circle cx="0%" cy="46.5613" r="3.3"><title>XS Sleeve · 5 bps · 0.64</title></circle>
+  <circle cx="25%" cy="79.7318" r="3.3"><title>XS Sleeve · 10 bps · 0.49</title></circle>
+  <circle cx="50%" cy="112.8912" r="3.3"><title>XS Sleeve · 15 bps · 0.34</title></circle>
+  <circle cx="100%" cy="179.168" r="3.3"><title>XS Sleeve · 25 bps · 0.04</title></circle>
+</g>
+<g class="series" color="var(--chart-3)">
+  <line x1="0%" x2="25%" y1="65.2339" y2="78.5892"/>
+  <line x1="25%" x2="50%" y1="78.5892" y2="91.9468"/>
+  <line x1="50%" x2="100%" y1="91.9468" y2="118.6637"/>
+  <circle cx="0%" cy="65.2339" r="3.3"><title>TS/BO Sleeve · 5 bps · 0.56</title></circle>
+  <circle cx="25%" cy="78.5892" r="3.3"><title>TS/BO Sleeve · 10 bps · 0.50</title></circle>
+  <circle cx="50%" cy="91.9468" r="3.3"><title>TS/BO Sleeve · 15 bps · 0.44</title></circle>
+  <circle cx="100%" cy="118.6637" r="3.3"><title>TS/BO Sleeve · 25 bps · 0.32</title></circle>
+</g>
+<g class="series" color="var(--chart-5)">
+  <line x1="0%" x2="25%" y1="102.4148" y2="119.6736"/>
+  <line x1="25%" x2="50%" y1="119.6736" y2="136.9323"/>
+  <line x1="50%" x2="100%" y1="136.9323" y2="171.4446"/>
+  <circle cx="0%" cy="102.4148" r="3.3"><title>Pairs Sleeve · 5 bps · 0.39</title></circle>
+  <circle cx="25%" cy="119.6736" r="3.3"><title>Pairs Sleeve · 10 bps · 0.31</title></circle>
+  <circle cx="50%" cy="136.9323" r="3.3"><title>Pairs Sleeve · 15 bps · 0.23</title></circle>
+  <circle cx="100%" cy="171.4446" r="3.3"><title>Pairs Sleeve · 25 bps · 0.08</title></circle>
+</g>
+<g style="transform: translateX(100%)">
+    <line class="leader" x1="5" y1="118.6637" x2="30" y2="82" color="var(--chart-3)"/>
+    <text class="end" x="36" y="86">TS/BO Sleeve</text>
+    <text class="number last" x="168" y="86" text-anchor="end">0.32</text>
+</g>
+<g style="transform: translateX(100%)">
+    <line class="leader" x1="5" y1="121.6582" x2="30" y2="107" color="var(--chart-1)"/>
+    <text class="end" x="36" y="111">Two-Sleeve v3</text>
+    <text class="number last" x="168" y="111" text-anchor="end">0.30</text>
+</g>
+<g style="transform: translateX(100%)">
+    <line class="leader" x1="5" y1="129.4518" x2="30" y2="132" color="var(--chart-4)"/>
+    <text class="end" x="36" y="136">Three-Sleeve v3</text>
+    <text class="number last" x="168" y="136" text-anchor="end">0.27</text>
+</g>
+<g style="transform: translateX(100%)">
+    <line class="leader" x1="5" y1="171.4446" x2="30" y2="158" color="var(--chart-5)"/>
+    <text class="end" x="36" y="162">Pairs Sleeve</text>
+    <text class="number last" x="168" y="162" text-anchor="end">0.08</text>
+</g>
+<g style="transform: translateX(100%)">
+    <line class="leader" x1="5" y1="179.168" x2="30" y2="183" color="var(--chart-2)"/>
+    <text class="end" x="36" y="187">XS Sleeve</text>
+    <text class="number last" x="168" y="187" text-anchor="end">0.04</text>
+</g>
+</svg>
+</div>
+<figcaption>Point-in-time Binance USD-M universe (687 contracts, 170 delisted) · 1,815 realized days · Frozen 21 Dec 2026</figcaption>
+</figure>
+</section>
+</main>
+</body>
+</html>
