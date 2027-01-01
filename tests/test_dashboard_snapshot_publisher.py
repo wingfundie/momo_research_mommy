@@ -25,11 +25,11 @@ def test_build_bundle_validates_and_packages_runtime(tmp_path: Path) -> None:
     runtime.mkdir(parents=True)
     manifest = {
         "schema_version": 3,
-        "model": "xsm_ic20_dollar_neutral_vol60",
+        "model": publisher.MODEL,
         "config_id": publisher.CONFIG_ID,
         "generated_at": "2026-09-22T02:53:26+00:00",
         "data_cutoff": "2026-09-21T00:00:00",
-        "gross_cap": 2.0,
+        "gross_cap": publisher.settings.gross_cap, "universe_assets": 1,
     }
     (runtime / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     pd.DataFrame(
@@ -57,11 +57,11 @@ def test_build_bundle_creates_memory_bounded_research_extracts(tmp_path: Path) -
     runtime.mkdir(parents=True)
     (runtime / "manifest.json").write_text(json.dumps({
         "schema_version": 3,
-        "model": "xsm_ic20_dollar_neutral_vol60",
+        "model": publisher.MODEL,
         "config_id": publisher.CONFIG_ID,
         "generated_at": "2026-09-22T02:53:26+00:00",
         "data_cutoff": "2026-09-21T00:00:00",
-        "gross_cap": 2.0,
+        "gross_cap": publisher.settings.gross_cap, "universe_assets": 1,
     }), encoding="utf-8")
     pd.DataFrame({"timestamp": [pd.Timestamp("2026-09-21")], "symbol": ["BTCUSDT"], "price": [100.], "absolute_forecast": [10.], "target_weight": [.2], "held_weight": [.2]}).to_parquet(runtime / "ticker_history.parquet", index=False)
     pd.DataFrame({"timestamp": [pd.Timestamp("2026-09-21")], "net_return": [.01], "gross_exposure": [.2]}).to_parquet(runtime / "portfolio_daily.parquet", index=False)
@@ -96,7 +96,7 @@ def bundle(tmp_path):
     (runtime / "manifest.json").write_text(json.dumps({
         "schema_version": 3, "model": publisher.MODEL, "config_id": publisher.CONFIG_ID,
         "generated_at": "2026-09-22T05:00:00+00:00", "data_cutoff": "2026-09-21T00:00:00",
-        "gross_cap": 2.0,
+        "gross_cap": publisher.settings.gross_cap, "universe_assets": 1,
     }), encoding="utf-8")
     pd.DataFrame({
         "timestamp": [pd.Timestamp("2026-09-21")], "symbol": ["BTCUSDT"],
@@ -345,4 +345,20 @@ def test_invalid_active_cutoff_rejected(bundle, column, value):
     history[column] = value
     history.to_parquet(path, index=False)
     with pytest.raises(ValueError, match="finite"):
+        publisher._validate_runtime(runtime)
+
+
+def test_historical_constituents_do_not_expand_cutoff_universe(bundle):
+    runtime = bundle / "xsec20"
+    path = runtime / "ticker_history.parquet"
+    ticker = pd.read_parquet(path)
+    old = ticker.assign(timestamp=pd.Timestamp("2026-09-20"), symbol="OLDUSDT")
+    pd.concat([old, ticker]).to_parquet(path, index=False)
+    assert publisher._validate_runtime(runtime)["universe_assets"] == 1
+    sr = runtime / "standalone_sr.parquet"
+    pd.read_parquet(sr).assign(symbol="OLDUSDT").to_parquet(sr, index=False)
+    with pytest.raises(ValueError, match="standalone symbols"):
+        publisher._validate_runtime(runtime)
+    pd.concat([ticker, ticker.assign(symbol="OLDUSDT", held_weight=0.)]).to_parquet(path, index=False)
+    with pytest.raises(ValueError, match="universe_assets"):
         publisher._validate_runtime(runtime)

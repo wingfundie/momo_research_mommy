@@ -143,8 +143,12 @@ def eligibility_path(
     risk_window: int,
     schedule: str,
     turnover: tuple[float, ...] | None = None,
+    turnover_basis: str = "one_way",
 ) -> tuple[np.ndarray, list[dict]]:
-    """turnover is round trips per 365 days for each horizon. The default is Carver's published table."""
+    """Annual turnover by horizon. Table 95 counts one-way trades, v3 measurements count round trips."""
+    if turnover_basis not in ("one_way", "round_trip"):
+        raise ValueError("Unknown turnover_basis")
+    sides = 1.0 if turnover_basis == "one_way" else 2.0
     index = prices.index
     if turnover is None:
         turnover = np.asarray([EXPECTED_TURNOVER[h] for h in HORIZONS]) * (365.0 / 256.0)
@@ -158,7 +162,7 @@ def eligibility_path(
         source = max(location - 1, 0)
         vol = annual_vol.iloc[source].to_numpy(float)
         cost_rate = blended.reindex(prices.columns).to_numpy(float)
-        cost_sr = np.divide(2.0 * cost_rate, vol, out=np.full_like(cost_rate, np.inf), where=np.isfinite(vol) & (vol > 0))
+        cost_sr = np.divide(sides * cost_rate, vol, out=np.full_like(cost_rate, np.inf), where=np.isfinite(vol) & (vol > 0))
         maximum = np.divide(COST_BUDGET_SR, cost_sr, out=np.zeros_like(cost_sr), where=np.isfinite(cost_sr) & (cost_sr > 0))
         maximum = np.where(cost_rate <= 0, np.inf, maximum)
         eligible = rule_turnover[None, :] <= maximum[:, None]
@@ -477,7 +481,7 @@ def main() -> None:
         "component_cap": 20.0,
         "final_forecast_cap": 20.0,
         "cost_budget_sr": COST_BUDGET_SR,
-        "speed_filter_formula": "maximum_turnover=0.15/(2*one_way_cost_rate/annualized_volatility)",
+        "speed_filter_formula": "maximum_turnover=0.15/(one_way_cost_rate/annualized_volatility)",
         "perpetual_roll_cost": 0.0,
         "fdm_cap": FDM_CAP,
         "320_day_rule_excluded": True,

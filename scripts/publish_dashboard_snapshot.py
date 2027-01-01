@@ -27,6 +27,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from momo_bot.candles import expected_last_complete_open_time
+from momo_bot.config import settings
 from momo_bot.xsec20 import CONFIG_ID, MODEL
 
 RUNTIME_REQUIRED = (
@@ -35,6 +36,13 @@ RUNTIME_REQUIRED = (
     "portfolio_daily.parquet",
     "standalone_sr.parquet",
 )
+RUNTIME_OPTIONAL = ("isolated_pairs.parquet",)
+
+
+def _runtime_files(runtime):
+    return RUNTIME_REQUIRED + tuple(name for name in RUNTIME_OPTIONAL if (runtime / name).is_file())
+
+
 RESEARCH_FILES = (
     "tested_configurations.parquet",
     "default_daily_returns.parquet",
@@ -105,6 +113,11 @@ def _validate_runtime(runtime: Path) -> dict[str, object]:
         raise ValueError("XSec20 refresh failed; cached fallback cannot be published")
     if manifest.get("config_id") != CONFIG_ID or manifest.get("model") != MODEL:
         raise ValueError("XSec20 runtime does not match the pinned production configuration")
+    for field, expected in (("gross_cap", settings.gross_cap), ("target_vol", settings.target_vol_annual),
+                            ("execution_basis", settings.execution_basis), ("portfolio_value", settings.portfolio_value),
+                            ("final_buffer_frac", settings.final_buffer_frac), ("pairs_target_vol", settings.pairs_target_vol)):
+        if field in manifest and manifest[field] != expected:
+            raise ValueError(f"XSec20 runtime {field} differs from active settings")
     cutoff = pd.to_datetime(manifest["data_cutoff"], utc=True).tz_localize(None)
     required = expected_last_complete_open_time("1d")
     if cutoff != required:
@@ -142,12 +155,18 @@ def _validate_runtime(runtime: Path) -> dict[str, object]:
         raise ValueError("Portfolio gross exposure does not match ticker held weights")
     if ticker_times.isna().any() or portfolio_times.isna().any():
         raise ValueError("Runtime timestamps cannot be missing")
-    latest_by_symbol = ticker.assign(timestamp=ticker_times).groupby("symbol")["timestamp"].max()
-    if not latest_by_symbol.eq(cutoff).all() or set(latest_by_symbol.index) != set(standalone["symbol"]):
-        raise ValueError("Ticker/standalone symbols or latest per-symbol coverage are inconsistent")
+    for symbols in (ticker["symbol"], standalone["symbol"]):
+        if symbols.isna().any() or symbols.astype(str).str.strip().eq("").any():
+            raise ValueError("Runtime symbols cannot be missing or blank")
+    # Historical constituents can leave the universe before the cutoff.
+    current = ticker.loc[ticker_times.eq(cutoff)]
+    current_symbols = set(current["symbol"])
+    if len(current_symbols) != int(manifest.get("universe_assets", 0)):
+        raise ValueError("Latest ticker coverage does not match universe_assets")
+    if current_symbols != set(standalone["symbol"]):
+        raise ValueError("Cutoff ticker and standalone symbols are inconsistent")
     if standalone["symbol"].duplicated().any():
         raise ValueError("Standalone table contains duplicate symbols")
-    current = ticker.loc[ticker_times.eq(cutoff)]
     price = pd.to_numeric(current["price"], errors="coerce")
     forecast = pd.to_numeric(current["absolute_forecast"], errors="coerce")
     active = current[["target_weight", "held_weight"]].abs().sum(axis=1).gt(0)
@@ -155,9 +174,10 @@ def _validate_runtime(runtime: Path) -> dict[str, object]:
         raise ValueError("Cutoff members require finite positive prices")
     if not forecast[active].abs().lt(float("inf")).fillna(False).all():
         raise ValueError("Active cutoff members require finite absolute forecasts")
-    latest_weights = ticker.loc[ticker_times.eq(latest), "target_weight"]
-    if latest_weights.abs().sum() > float(manifest["gross_cap"]) + 1e-6:
-        raise ValueError("Latest target weights exceed the declared gross cap")
+    cap = float(manifest["gross_cap"])
+    target_gross = ticker.target_weight.abs().groupby(ticker_times).sum()
+    if (target_gross > cap + 1e-6).any() or (gross_by_day > cap + 1e-6).any():
+        raise ValueError("Target or held weights exceed the declared gross cap")
     return manifest
 
 
@@ -241,6 +261,9 @@ def validate_bundle(bundle: Path) -> dict[str, object]:
             raise ValueError(f"Immutable bundle content changed: {relative}")
     if not {f"xsec20/{name}" for name in RUNTIME_REQUIRED}.issubset(declared):
         raise ValueError("Bundle omits required runtime files")
+    for name in RUNTIME_OPTIONAL:
+        if (bundle / "xsec20" / name).is_file() and f"xsec20/{name}" not in declared:
+            raise ValueError(f"Undeclared optional runtime file: {name}")
     runtime = _validate_runtime(bundle / "xsec20")
     for key in ("config_id", "model", "data_cutoff"):
         if manifest.get(key) != runtime.get(key):
@@ -252,7 +275,11 @@ def find_current_bundle(root: Path = ROOT, output_root: Path | None = None) -> P
     exports = output_root or root / "data_store/dashboard_exports"
     for candidate in sorted(exports.glob("*/bundle_manifest.json"), reverse=True):
         try:
-            if _sha256(root / "data_store/xsec20_runtime/manifest.json") != _sha256(candidate.parent / "xsec20/manifest.json"):
+            runtime = root / "data_store/xsec20_runtime"
+            copied = candidate.parent / "xsec20"
+            if _runtime_files(runtime) != _runtime_files(copied) or any(
+                _sha256(runtime / name) != _sha256(copied / name) for name in _runtime_files(runtime)
+            ):
                 continue
             validate_bundle(candidate.parent)
         except (ValueError, OSError, KeyError):
@@ -271,7 +298,9 @@ def build_bundle(*, root: Path = ROOT, output_root: Path | None = None, version:
     destination = (output_root or root / "data_store/dashboard_exports") / version
     if destination.exists():
         validate_bundle(destination)
-        for name in RUNTIME_REQUIRED:
+        if _runtime_files(runtime) != _runtime_files(destination / "xsec20"):
+            raise ValueError(f"Version {version} already exists with different runtime files")
+        for name in _runtime_files(runtime):
             if _sha256(runtime / name) != _sha256(destination / "xsec20" / name):
                 raise ValueError(f"Version {version} already exists with different runtime content")
         return destination
@@ -279,7 +308,7 @@ def build_bundle(*, root: Path = ROOT, output_root: Path | None = None, version:
     final_destination = destination
     with tempfile.TemporaryDirectory(prefix=f".{version}.", suffix=".staging", dir=destination.parent) as temporary:
         destination = Path(temporary)
-        for name in RUNTIME_REQUIRED:
+        for name in _runtime_files(runtime):
             _copy(runtime / name, destination / "xsec20" / name)
         copied_runtime = _validate_runtime(destination / "xsec20")
         if copied_runtime != runtime_manifest:

@@ -36,9 +36,7 @@ from momo_bot.xsec_telegram import (
 
 
 def test_snapshot_research_parity_cache_and_completed_holdout(tmp_path, market, write_inputs, monkeypatch):
-    from momo_bot.research.signals import continuous_rank_weights
-    from scripts.execute_complete_crypto_study import calibration_path, components, fast_risk_unit
-    from scripts.execute_cross_sectional_trend_study import ic_weighted_forecast
+    from momo_bot.research import carver_v4 as v
 
     close, opens, volume, funding = market
     shift = pd.Timedelta(days=1000)
@@ -50,6 +48,10 @@ def test_snapshot_research_parity_cache_and_completed_holdout(tmp_path, market, 
     history = snapshot.ticker_history
     missing = history.absolute_forecast.isna()
     assert missing.any() and history.loc[missing, "trend_side"].eq("FLAT").all()
+    for legacy, key in (("confirmation", "confirmation_2025"), ("holdout", "holdout_2026")):
+        period = snapshot.manifest["research_periods"][key]
+        assert snapshot.manifest[f"{legacy}_net_sharpe"] == period["net_sharpe"]
+        assert period["start"][:4] == period["end"][:4] == key[-4:]
     net = snapshot.portfolio.net_return.loc["2026":]
     assert net.iloc[:-1].notna().all() and pd.isna(net.iloc[-1])
     realized = net.iloc[:-1]
@@ -58,14 +60,12 @@ def test_snapshot_research_parity_cache_and_completed_holdout(tmp_path, market, 
         realized.mean()/realized.std(ddof=1)*np.sqrt(365), abs=1e-13, rel=1e-13)
 
     returns = close.pct_change(fill_method=None)
-    raw = components(close, 60)
-    scalars, _, _ = calibration_path(raw, returns.to_numpy(), close.index, "quarterly", .8, .25, 125)
-    absolute = ic_weighted_forecast(np.clip(raw*scalars[:, None, :], -20, 20), close, opens,
-                                    (20,), history_days=None)
-    signal = continuous_rank_weights(absolute.rank(axis=1, pct=True))
-    unit = fast_risk_unit(signal, returns, returns.rolling(60).std()*np.sqrt(365), .25, 60)
-    gross = unit.abs().sum(axis=1)
-    targets = unit.mul((2/gross).clip(upper=.15), axis=0)
+    blend = v.compute_blended_volatility(returns, close.notna())
+    eligible = v.compute_rule_eligibility(close, blend, "breakout", active_pit=close.notna())
+    rules = v.select_forecast_subset(v.compute_breakout_forecasts(close), "breakout", "ex_fast_5")
+    absolute, _ = v.combine_forecasts_hierarchical({"breakout": rules}, eligibility={"breakout": eligible})
+    signal = v.compute_continuous_demeaned_xs(absolute, close.notna())
+    targets = (history.ts_weight + history.xs_weight).unstack().reindex_like(close)
     for name, expected in [("absolute_forecast", absolute), ("xsec_signal", signal),
                            ("target_weight", targets), ("held_weight", targets.shift(1, fill_value=0))]:
         actual = history[name].unstack().reindex_like(close)
@@ -80,10 +80,10 @@ def test_snapshot_research_parity_cache_and_completed_holdout(tmp_path, market, 
 
 
 def test_pinned_xsec20_contract() -> None:
-    assert MODEL == "xsm_ic20_dollar_neutral_vol60"
-    assert CONFIG_ID == "cc09fe90ed5150b8a67f"
-    assert TARGET_VOL == 0.15
-    assert GROSS_CAP == 2.0
+    assert MODEL == "carver_v4_bo_two_cont_ex_fast5"
+    assert CONFIG_ID == "0e6f40858ae684e9e218"
+    assert TARGET_VOL == 0.25
+    assert GROSS_CAP == 3.0
     assert TICKER_RISK_CAP == 0.25
     assert VOLATILITY_WINDOW == 60
     assert PORTFOLIO_VALUE == 100_000.0

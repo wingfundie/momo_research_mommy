@@ -267,7 +267,8 @@ def signals(m, window, family, study):
     raw, x = breakouts(m), {}
     for control, turnover in BREAKOUT_TURNOVER[study].items():
         eligible, _ = eligibility_path(m.c, m.commission.maker, m.commission.taker, taker_share=1, slippage_bps=5,
-                                       risk_window=window, schedule="quarterly", turnover=turnover)
+                                       risk_window=window, schedule="quarterly", turnover=turnover,
+                                       turnover_basis="round_trip")
         x[control] = np.where(eligible, raw, np.nan)
     return x
 

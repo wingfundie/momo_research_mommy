@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Strategy A Telegram Bot — Complete Operator &amp; Command Documentation</title>
+<style>
+  :root {
+    --bg: #0c0f17;
+    --surface: #121722;
+    --surface-2: #182030;
+    --surface-3: #1e293b;
+    --border: #263244;
+    --border-strong: #33445c;
+    --text: #eef2f7;
+    --text-soft: #b6c2d4;
+    --muted: #7f8fa6;
+    --teal: #57c9c9;
+    --teal-soft: rgba(87, 201, 201, 0.14);
+    --blue: #6794df;
+    --blue-soft: rgba(103, 148, 223, 0.14);
+    --gold: #dfb25b;
+    --gold-soft: rgba(223, 178, 91, 0.15);
+    --coral: #e47e85;
+    --coral-soft: rgba(228, 126, 133, 0.15);
+    --purple: #9d7fe0;
+    --purple-soft: rgba(157, 127, 224, 0.15);
+    --green: #6cc997;
+    --green-soft: rgba(108, 201, 151, 0.14);
+    --code-bg: #0a0e16;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  [data-theme="light"] {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-3: #e7eef6;
+    --border: #d8e1ec;
+    --border-strong: #b9c7d9;
+    --text: #111827;
+    --text-soft: #334155;
+    --muted: #64748b;
+    --teal: #0f8b8d;
+    --teal-soft: rgba(15, 139, 141, 0.10);
+    --blue: #2563eb;
+    --blue-soft: rgba(37, 99, 235, 0.10);
+    --gold: #b4730b;
+    --gold-soft: rgba(180, 115, 11, 0.11);
+    --coral: #c83e4d;
+    --coral-soft: rgba(200, 62, 77, 0.10);
+    --purple: #6d28d9;
+    --purple-soft: rgba(109, 40, 217, 0.10);
+    --green: #15803d;
+    --green-soft: rgba(21, 128, 61, 0.10);
+    --code-bg: #eef2f8;
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.87em;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    padding: 0.12em 0.42em;
+    border-radius: 6px;
+    color: var(--teal);
+  }
+  pre {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    overflow-x: auto;
+    color: var(--text-soft);
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+
+  /* Layout */
+  .shell {
+    display: grid;
+    grid-template-columns: 272px minmax(0, 1fr);
+    min-height: 100%;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 1000px;
+    overflow-y: auto;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 24px 18px 36px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 16px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand-sub {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--teal);
+    font-weight: 700;
+  }
+  .theme-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .theme-btn:hover { border-color: var(--teal); color: var(--text); }
+
+  .nav-group { margin-bottom: 18px; }
+  .nav-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 8px 8px;
+  }
+  .nav-list { list-style: none; margin: 0; padding: 0; }
+  .nav-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--text-soft);
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-list a:hover {
+    background: var(--surface-2);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .nav-pill {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface-2);
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+
+  .main {
+    padding: 36px 44px 72px;
+    max-width: 1140px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px 34px;
+    box-shadow: var(--shadow);
+    margin-bottom: 30px;
+  }
+  .eyebrow {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 8px;
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: 31px;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+  .hero p {
+    margin: 0 0 22px;
+    color: var(--text-soft);
+    max-width: 780px;
+    font-size: 15.5px;
+  }
+
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 15px;
+  }
+  .stat-k {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .stat-v {
+    font-family: var(--font-mono);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 3px;
+  }
+  .stat-note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Headings & Sections */
+  section { margin-top: 44px; scroll-margin-top: 24px; }
+  h2 {
+    font-size: 23px;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 17px;
+    margin: 24px 0 10px;
+    letter-spacing: -0.01em;
+  }
+  p { margin: 0 0 14px; color: var(--text-soft); }
+
+  /* Callouts */
+  .callout {
+    border-radius: 12px;
+    padding: 15px 18px;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--teal);
+    background: var(--surface);
+    margin: 16px 0;
+  }
+  .callout.gold { border-left-color: var(--gold); background: linear-gradient(90deg, var(--gold-soft), var(--surface) 45%); }
+  .callout.coral { border-left-color: var(--coral); background: linear-gradient(90deg, var(--coral-soft), var(--surface) 45%); }
+  .callout.blue { border-left-color: var(--blue); background: linear-gradient(90deg, var(--blue-soft), var(--surface) 45%); }
+  .callout-title {
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .callout p { margin: 0; font-size: 14px; }
+
+  /* Diagram box */
+  .diagram-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin: 18px 0;
+    overflow-x: auto;
+  }
+
+  /* Grid cards */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .card h4 { margin: 0 0 8px; font-size: 15px; color: var(--text); }
+  .card p { font-size: 14px; margin-bottom: 8px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  /* Playbook steps */
+  .step-chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 12px;
+  }
+  .step-chip {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    color: var(--teal);
+  }
+  .step-arrow { color: var(--muted); font-weight: 700; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 3px 8px;
+    border-radius: 99px;
+    border: 1px solid transparent;
+  }
+  .b-teal { background: var(--teal-soft); color: var(--teal); border-color: rgba(87, 201, 201, 0.3); }
+  .b-blue { background: var(--blue-soft); color: var(--blue); border-color: rgba(103, 148, 223, 0.3); }
+  .b-gold { background: var(--gold-soft); color: var(--gold); border-color: rgba(223, 178, 91, 0.3); }
+  .b-coral { background: var(--coral-soft); color: var(--coral); border-color: rgba(228, 126, 133, 0.3); }
+  .b-purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(157, 127, 224, 0.3); }
+  .b-green { background: var(--green-soft); color: var(--green); border-color: rgba(108, 201, 151, 0.3); }
+
+  /* Filter Toolbar */
+  .toolbar {
+    position: sticky;
+    top: 10px;
+    z-index: 10;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    margin: 18px 0 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .toolbar-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    flex: 1 1 280px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--teal); }
+  .match-count {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pill-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    border-radius: 99px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill-btn:hover { border-color: var(--teal); color: var(--text); }
+  .pill-btn.active {
+    background: var(--teal-soft);
+    border-color: var(--teal);
+    color: var(--teal);
+  }
+
+  /* Command Cards */
+  .cmd-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .cmd-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .cmd-card:hover { border-color: var(--border-strong); }
+  .cmd-card.hidden { display: none; }
+  .cmd-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .cmd-syntax {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .cmd-aliases {
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .cmd-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .copy-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+  .cmd-body {
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+    gap: 20px;
+  }
+  .cmd-section-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 6px;
+  }
+  .cmd-why {
+    background: var(--surface-2);
+    border-left: 3px solid var(--gold);
+    border-radius: 8px;
+    padding: 10px 13px;
+    margin-top: 12px;
+    font-size: 13.5px;
+    color: var(--text-soft);
+  }
+  .cmd-why strong { color: var(--gold); }
+
+  .tg-mock {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 14px;
+    font-family: var(--font-mono);
+    font-size: 11.8px;
+    line-height: 1.48;
+    color: var(--text-soft);
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+  .tg-mock-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-family: var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .tg-kb {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .tg-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 8px;
+    text-align: center;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+  .tg-btn.active { border-color: var(--teal); color: var(--teal); background: var(--teal-soft); }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    margin: 14px 0 20px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface-2);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(87, 201, 201, 0.04); }
+
+  .bridge-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(110px, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .bridge-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .bridge-box .lbl { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.06em; }
+  .bridge-box .val { font-family: var(--font-mono); font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .val.pos { color: var(--teal); }
+  .val.neg { color: var(--coral); }
+  .val.gold { color: var(--gold); }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  @media (max-width: 980px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+    .main { padding: 22px 18px 56px; }
+    .cmd-body { grid-template-columns: 1fr; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .bridge-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media print {
+    .sidebar, .toolbar, .copy-btn, .theme-btn { display: none !important; }
+    .shell { display: block; }
+    .main { max-width: 100%; padding: 0; }
+    .cmd-card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div>
+        <div class="brand-sub">Acausal Systematic</div>
+        <div class="brand-title">Strategy A Bot Docs</div>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" title="Switch light/dark theme">Light</button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Foundations</div>
+      <ul class="nav-list">
+        <li><a href="#overview">How Strategy A Works</a></li>
+        <li><a href="#eth-example">Live ETH Bridge Example</a></li>
+        <li><a href="#playbooks">Operator Playbooks <span class="nav-pill">4</span></a></li>
+        <li><a href="#conventions">Syntax &amp; Lookbacks</a></li>
+      </ul>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Command Reference</div>
+      <ul class="nav-list">
+        <li><a href="#commands">All 49 Commands <span class="nav-pill">49</span></a></li>
+        <li><a href="#cmd-today">Daily Briefing &amp; Ops</a></li>
+        <li><a href="#cmd-why">Decision Explainability</a></li>
+        <li><a href="#cmd-signals">Signals &amp; Sector Scans</a></li>
+        <li><a href="#cmd-portfolio">Portfolio &amp; Risk</a></li>
+        <li><a href="#cmd-performance">Performance &amp; Attribution</a></li>
+        <li><a href="#cmd-research">Research &amp; Learning</a></li>
+      </ul>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Reference &amp; Ops</div>
+      <ul class="nav-list">
+        <li><a href="#keyboards">Interactive Buttons <span class="nav-pill">6</span></a></li>
+        <li><a href="#charts">Chart Catalog <span class="nav-pill">16</span></a></li>
+        <li><a href="#glossary">Numbers &amp; Traps</a></li>
+        <li><a href="#config">Config &amp; Security</a></li>
+        <li><a href="#cheatsheet">49-Command Matrix</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="eyebrow">Production Operator Manual · Carver v4 · Read-Only Telegram Interface</div>
+      <h1>Strategy A Telegram Bot Documentation</h1>
+      <p>
+        Complete guide to the <strong>Two-Sleeve Continuous Breakout (20–320d)</strong> systematic crypto momentum bot.
+        Learn how signals turn into buffered portfolio targets, what every one of the <strong>49 commands</strong> and
+        <strong>16 dark-theme charts</strong> actually calculates, and exactly <strong>when and why</strong> to use each view.
+      </p>
+      <div class="stat-strip">
+        <div class="stat-box">
+          <div class="stat-k">Engine</div>
+          <div class="stat-v">TS + XS</div>
+          <div class="stat-note">20, 40, 80, 160, 320d</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Risk Target</div>
+          <div class="stat-v">25% / 3.0×</div>
+          <div class="stat-note">Ann. vol / gross cap</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Execution Basis</div>
+          <div class="stat-v">01:00 UTC</div>
+          <div class="stat-note">T+1 + 1h · 10% buffer</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Config ID</div>
+          <div class="stat-v">0e6f4085…</div>
+          <div class="stat-note">$100k default base</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Safety Posture</div>
+          <div class="stat-v">Read-Only</div>
+          <div class="stat-note">Never sends orders</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: OVERVIEW -->
+    <section id="overview">
+      <h2>1. How Strategy A Works Under the Hood</h2>
+      <p>
+        Every command in this bot reads from a single, audited, point-in-time (PIT) snapshot generated by
+        <code>carver_v4_bo_two_cont_ex_fast5</code>. Instead of running separate per-coin optimizations, Strategy A
+        evaluates the entire liquid Binance USD-M perpetual universe (~100 active contracts, spliced cleanly onto
+        449 historical PIT assets to eliminate survivorship bias) through one unified pipeline.
+      </p>
+
+      <div class="diagram-card">
+        <svg viewBox="0 0 1020 220" width="100%" role="img" aria-label="Strategy A signal to execution pipeline">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#57c9c9" />
+            </marker>
+          </defs>
+          <!-- Box 1 -->
+          <rect x="8" y="54" width="166" height="112" rx="12" fill="#182030" stroke="#33445c" stroke-width="1.5" />
+          <text x="91" y="79" text-anchor="middle" fill="#57c9c9" font-size="11" font-weight="700" font-family="Inter,sans-serif">1. DAILY CLOSE</text>
+          <text x="91" y="102" text-anchor="middle" fill="#eef2f7" font-size="13" font-weight="700" font-family="Inter,sans-serif">23:59:59 UTC</text>
+          <text x="91" y="124" text-anchor="middle" fill="#9fb0c7" font-size="11.5" font-family="Inter,sans-serif">5 Breakout channels:</text>
+          <text x="91" y="141" text-anchor="middle" fill="#eef2f7" font-size="11.5" font-family="monospace">20, 40, 80, 160, 320d</text>
+          <text x="91" y="157" text-anchor="middle" fill="#7f8fa6" font-size="10.5" font-family="Inter,sans-serif">Cost ≤ 0.13 SR · Dynamic FDM</text>
+
+          <!-- Split arrows -->
+          <path d="M 174 92 L 214 56" stroke="#57c9c9" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+          <path d="M 174 128 L 214 164" stroke="#6794df" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+
+          <!-- Sleeve TS -->
+          <rect x="220" y="12" width="210" height="86" rx="12" fill="#182030" stroke="#57c9c9" stroke-width="1.5" />
+          <text x="325" y="34" text-anchor="middle" fill="#57c9c9" font-size="11" font-weight="700" font-family="Inter,sans-serif">2A. TS SLEEVE (50% RISK)</text>
+          <text x="325" y="55" text-anchor="middle" fill="#eef2f7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Directional Breakout</text>
+          <text x="325" y="74" text-anchor="middle" fill="#9fb0c7" font-size="11" font-family="Inter,sans-serif">Own trend ÷ 70/30 blended vol</text>
+          <text x="325" y="89" text-anchor="middle" fill="#7f8fa6" font-size="10.5" font-family="Inter,sans-serif">Net long in bulls · net short in bears</text>
+
+          <!-- Sleeve XS -->
+          <rect x="220" y="122" width="210" height="86" rx="12" fill="#182030" stroke="#6794df" stroke-width="1.5" />
+          <text x="325" y="144" text-anchor="middle" fill="#6794df" font-size="11" font-weight="700" font-family="Inter,sans-serif">2B. XS SLEEVE (50% RISK)</text>
+          <text x="325" y="165" text-anchor="middle" fill="#eef2f7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Continuous Demeaned XS</text>
+          <text x="325" y="184" text-anchor="middle" fill="#9fb0c7" font-size="11" font-family="Inter,sans-serif">Forecast − Universe Mean (dollar-neutral)</text>
+          <text x="325" y="199" text-anchor="middle" fill="#7f8fa6" font-size="10.5" font-family="Inter,sans-serif">Long leaders · short laggards</text>
+
+          <!-- Merge arrows -->
+          <path d="M 430 56 L 474 96" stroke="#57c9c9" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+          <path d="M 430 164 L 474 124" stroke="#6794df" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+
+          <!-- Box 3: Netting + Vol Target -->
+          <rect x="480" y="48" width="224" height="124" rx="12" fill="#182030" stroke="#dfb25b" stroke-width="1.5" />
+          <text x="592" y="72" text-anchor="middle" fill="#dfb25b" font-size="11" font-weight="700" font-family="Inter,sans-serif">3. NETTING &amp; VOL SCALING</text>
+          <text x="592" y="94" text-anchor="middle" fill="#eef2f7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Equal-Risk 1:1 Combination</text>
+          <text x="592" y="116" text-anchor="middle" fill="#9fb0c7" font-size="11.5" font-family="Inter,sans-serif">Netted internally before trading</text>
+          <text x="592" y="135" text-anchor="middle" fill="#eef2f7" font-size="11.5" font-family="monospace">25% target vol · ±10% deadband</text>
+          <text x="592" y="155" text-anchor="middle" fill="#7f8fa6" font-size="10.5" font-family="Inter,sans-serif">30d shrunk covariance matrix</text>
+
+          <path d="M 704 110 L 746 110" stroke="#dfb25b" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+
+          <!-- Box 4: Buffer & Execution -->
+          <rect x="752" y="48" width="260" height="124" rx="12" fill="#182030" stroke="#6cc997" stroke-width="1.5" />
+          <text x="882" y="72" text-anchor="middle" fill="#6cc997" font-size="11" font-weight="700" font-family="Inter,sans-serif">4. BUFFER, CAP &amp; EXECUTION</text>
+          <text x="882" y="94" text-anchor="middle" fill="#eef2f7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Next 01:00 UTC Open</text>
+          <text x="882" y="116" text-anchor="middle" fill="#9fb0c7" font-size="11.5" font-family="Inter,sans-serif">10% trade buffer vs drifted held wt</text>
+          <text x="882" y="135" text-anchor="middle" fill="#eef2f7" font-size="11.5" font-family="monospace">3.0× hard gross cap · 5 bps slip</text>
+          <text x="882" y="155" text-anchor="middle" fill="#7f8fa6" font-size="10.5" font-family="Inter,sans-serif">Isolated BTC pairs kept separate</text>
+        </svg>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h4>Directional Breakout (TS)</h4>
+          <p>Scores where each coin sits inside its rolling 20d, 40d, 80d, 160d, and 320d price channels (dropping the noisy 10d horizon). Scales each speed with Carver Table 91 scalars (<code>±20</code> cap), screens out costly speeds quarterly (<code>≤ 0.13</code> Sharpe cost drag), and combines eligible speeds via dynamic FDM.</p>
+          <p><span class="badge b-teal">Crisis Alpha</span> Can go net short during broad crypto drawdowns.</p>
+        </div>
+        <div class="card">
+          <h4>Relative Strength (XS)</h4>
+          <p>Takes the exact same composite breakout forecast, subtracts the daily cross-sectional universe average, rescales dispersion to mean absolute magnitude <code>~10</code>, divides by causal 70/30 blended volatility, and projects strictly to dollar-neutral (<code>sum(weights) = 0</code>).</p>
+          <p><span class="badge b-blue">Dispersion Capture</span> Profits from leaders beating laggards in any regime.</p>
+        </div>
+        <div class="card">
+          <h4>Internal Netting &amp; Buffer</h4>
+          <p>Both sleeves are normalized to equal ex-ante volatility, summed <code>1:1</code>, and netted across coins <em>before</em> trading. An outer <strong>10% buffer</strong> compares each coin's unbuffered target against its <strong>drift-adjusted held weight</strong>, skipping tiny trades and trimming turnover.</p>
+          <p><span class="badge b-gold">Cost Control</span> Cuts redundant churn without distorting exposures.</p>
+        </div>
+      </div>
+
+      <div class="callout coral">
+        <div class="callout-title">Strict Isolation of Hindsight Pairs &amp; Display-Only Ticker Sharpe</div>
+        <p>
+          Two discipline rules are enforced in code: (1) The 5 canonical BTC crosses (<code>ETHBTC, SOLBTC, XRPBTC, HYPEBTC, ZECBTC</code>) are served strictly on <code>/pairs</code> and <code>/breakout_pairs</code> — they <strong>never</strong> enter <code>/portfolio</code> or <code>/rebalance</code>. (2) Individual coin Sharpe (<code>SR</code>) is <strong>display/diagnostic only</strong> and never determines portfolio weights.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 2: CONCRETE LIVE EXAMPLE -->
+    <section id="eth-example">
+      <h2>2. Concrete Example: Why a Falling Coin Can Still Be LONG</h2>
+      <p>
+        The single most important mechanic to understand in Strategy A is the interaction between TS and XS.
+        On <strong>2026-12-31</strong>, <strong>25 of 100 coins</strong> had negative directional breakout forecasts yet positive net targets — including <strong>ETH</strong>. Running <code>/why ETH full</code> reveals the exact bridge to the basis point:
+      </p>
+
+      <div class="bridge-row">
+        <div class="bridge-box">
+          <div class="lbl">1. TS Raw</div>
+          <div class="val neg">-0.315%</div>
+          <div class="stat-note">Forecast -4.07</div>
+        </div>
+        <div class="bridge-box">
+          <div class="lbl">2. XS Relative</div>
+          <div class="val pos">+1.988%</div>
+          <div class="stat-note">79th pct vs -8.29 avg</div>
+        </div>
+        <div class="bridge-box">
+          <div class="lbl">3. Unbuffered Sum</div>
+          <div class="val pos">+1.673%</div>
+          <div class="stat-note">TS Raw + XS</div>
+        </div>
+        <div class="bridge-box">
+          <div class="lbl">4. Buffer Δ</div>
+          <div class="val neg">-0.154%</div>
+          <div class="stat-note">vs +1.248% drifted held</div>
+        </div>
+        <div class="bridge-box">
+          <div class="lbl">5. Final Target</div>
+          <div class="val gold">+1.519%</div>
+          <div class="stat-note">+$1,519 on $100k</div>
+        </div>
+      </div>
+
+      <div class="callout blue">
+        <div class="callout-title">How to read this in 5 seconds</div>
+        <p>
+          ETH's own trend is mildly negative (<code>-4.07</code> across 20–320d), so TS wants a small short (<code>-0.315%</code>).
+          However, the average coin in the universe is crashing much harder (<code>-8.29</code>), placing ETH in the <strong>79th percentile</strong> of relative strength.
+          XS therefore allocates <code>+1.988%</code> long, outweighing TS to produce an unbuffered target of <code>+1.673%</code>.
+          Finally, because your drifted held weight was <code>+1.248%</code>, the 10% no-trade band trims the move slightly by <code>-0.154%</code> to the final target of <strong><code>+1.519%</code></strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 3: OPERATOR PLAYBOOKS -->
+    <section id="playbooks">
+      <h2>3. Operator Playbooks — Which Commands to Run &amp; When</h2>
+      <div class="grid-2">
+        <div class="card">
+          <span class="badge b-teal">Playbook A · Every Morning (01:05+ UTC)</span>
+          <h4>60-Second Daily Check-In</h4>
+          <div class="step-chain">
+            <span class="step-chip">/today</span><span class="step-arrow">→</span>
+            <span class="step-chip">/health</span><span class="step-arrow">→</span>
+            <span class="step-chip">/rebalance</span><span class="step-arrow">→</span>
+            <span class="step-chip">/portfolio_momo</span>
+          </div>
+          <p><strong>Goal:</strong> Confirm the <code>01:00 UTC</code> open settled cleanly, review gross/net exposure and market regime, check estimated turnover/cost and buffer-skipped trades, and compare your live Binance book against Strategy A targets.</p>
+        </div>
+
+        <div class="card">
+          <span class="badge b-gold">Playbook B · Questioning a Position</span>
+          <h4>"Why Does the Model Want Me Long/Short Coin X?"</h4>
+          <div class="step-chain">
+            <span class="step-chip">/why ETH full</span><span class="step-arrow">→</span>
+            <span class="step-chip">/speeds ETH</span><span class="step-arrow">→</span>
+            <span class="step-chip">/elig ETH</span><span class="step-arrow">→</span>
+            <span class="step-chip">/bc ETH 6m</span>
+          </div>
+          <p><strong>Goal:</strong> Trace the coin from its 5 raw channel breakouts through quarterly cost screening and FDM, see whether TS or XS is driving the weight, check if buffering held it back, and inspect its visual history — all reachable with one tap via the inline ticker buttons.</p>
+        </div>
+
+        <div class="card">
+          <span class="badge b-coral">Playbook C · During a Drawdown</span>
+          <h4>Losing-Streak Triage</h4>
+          <div class="step-chain">
+            <span class="step-chip">/attr drawdown</span><span class="step-arrow">→</span>
+            <span class="step-chip">/sleeves 30d</span><span class="step-arrow">→</span>
+            <span class="step-chip">/regime 90d</span><span class="step-arrow">→</span>
+            <span class="step-chip">/conflicts</span>
+          </div>
+          <p><strong>Goal:</strong> Pinpoint the exact peak-to-trough dates, see whether TS or XS caused the loss, identify the worst-contributing coins, verify whether the market is in a historically choppy/low-dispersion regime, and inspect TS vs XS sleeve conflicts.</p>
+        </div>
+
+        <div class="card">
+          <span class="badge b-purple">Playbook D · Weekly / Monthly Audit</span>
+          <h4>Out-of-Sample &amp; Execution Discipline</h4>
+          <div class="step-chain">
+            <span class="step-chip">/forward</span><span class="step-arrow">→</span>
+            <span class="step-chip">/model</span><span class="step-arrow">→</span>
+            <span class="step-chip">/speeds perf 1y</span><span class="step-arrow">→</span>
+            <span class="step-chip">/execution</span><span class="step-arrow">→</span>
+            <span class="step-chip">/div 1y</span>
+          </div>
+          <p><strong>Goal:</strong> Separate true post-freeze live returns from historical research, check whether slow horizons still add leave-one-out Sharpe diversification, audit real slippage against the <code>01:00 UTC</code> benchmark, and confirm effective risk diversification (<code>N<sub>eff</sub></code>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: SYNTAX & CONVENTIONS -->
+    <section id="conventions">
+      <h2>4. Input Conventions, Lookbacks &amp; Legacy Mode</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Syntax / Examples</th>
+              <th>Behavior &amp; Limits</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Slash or Bare Text</strong></td>
+              <td><code>/why ETH</code> or <code>why ETH</code></td>
+              <td>Both work identically in private chat. Bare text is case-insensitive and supports all 49 commands and aliases.</td>
+            </tr>
+            <tr>
+              <td><strong>Flexible Lookbacks</strong></td>
+              <td><code>7d</code>, <code>45d</code>, <code>12w</code>, <code>6m</code>, <code>1y</code>, <code>all</code></td>
+              <td>Accepts <code>1–3650</code> days (<code>d</code>=1d, <code>w</code>=7d, <code>m</code>=30d, <code>y</code>=365d, <code>all</code>=full history). Lookbacks change <strong>reporting windows only</strong> — never model weights.</td>
+            </tr>
+            <tr>
+              <td><strong>Ticker Parsing</strong></td>
+              <td><code>eth</code>, <code>ETH</code>, <code>ETHUSDT</code>, <code>ETH/USDT</code>, <code>ETH-USDT</code></td>
+              <td>Automatically normalized to uppercase <code>…USDT</code>. Wide/CJK symbols (e.g. <code>币安人生</code>) are display-width aligned so tables never wrap on mobile.</td>
+            </tr>
+            <tr>
+              <td><strong>Row Count <code>N</code></strong></td>
+              <td><code>/conflicts 20</code>, <code>/mom_sig_str 15 90d</code></td>
+              <td>Clamped to <code>1–25</code> rows (defaults to <code>10</code> on signals/changes/attribution, <code>15</code> on conflicts).</td>
+            </tr>
+            <tr>
+              <td><strong>Unit Toggle</strong></td>
+              <td><code>share</code> (default) or <code>usd</code></td>
+              <td>Supported on <code>/portfolio</code> and <code>/risk</code> (and toggleable via inline button on <code>/portfolio</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>Legacy Opt-In</strong></td>
+              <td><code>bc SOL 6m legacy</code>, <code>breakout_pairs legacy</code></td>
+              <td>Appending <code>legacy</code> to signal, chart, pair, or account commands queries the old per-coin <code>.pkl</code> engine when its files exist. Missing files fall back cleanly to Strategy A with a notice.</td>
+            </tr>
+            <tr>
+              <td><strong>Mobile Layout &amp; Speed</strong></td>
+              <td>All commands</td>
+              <td>Tables capped strictly at <code>≤34</code> monospace display columns, HTML paginated <code>≤4096</code> chars, silent typing/upload indicators, and in-memory Matplotlib Agg PNG caching (<code>~200ms</code> cold / <code>~5ms</code> warm).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE COMMAND DIRECTORY -->
+    <section id="commands">
+      <h2>5. Complete Command Reference (All 49 Registered Commands)</h2>
+      <p>
+        Filter by category or search by command name, alias, concept (e.g. <em>buffer</em>, <em>drawdown</em>, <em>beta</em>, <em>slippage</em>, <em>pairs</em>, <em>meme</em>), or question.
+      </p>
+
+      <div class="toolbar">
+        <div class="toolbar-top">
+          <input type="search" id="cmdSearch" class="search-input" placeholder="Search commands, aliases, metrics, or use cases (e.g. 'why', 'buffer', 'drawdown', 'binance', 'chart')…" />
+          <span class="match-count" id="matchCount">Showing 24 command groups (49 commands)</span>
+        </div>
+        <div class="filter-pills" id="filterPills">
+          <button class="pill-btn active" data-cat="all" type="button">All Sections</button>
+          <button class="pill-btn" data-cat="ops" type="button">Daily &amp; Ops</button>
+          <button class="pill-btn" data-cat="explain" type="button">Decision Explainability</button>
+          <button class="pill-btn" data-cat="signals" type="button">Signals &amp; Charts</button>
+          <button class="pill-btn" data-cat="portfolio" type="button">Portfolio &amp; Risk</button>
+          <button class="pill-btn" data-cat="performance" type="button">Performance &amp; Attribution</button>
+          <button class="pill-btn" data-cat="research" type="button">Research &amp; Learning</button>
+        </div>
+      </div>
+
+      <div class="cmd-grid" id="cmdGrid">
+
+        <!-- 1. /today -->
+        <article class="cmd-card" id="cmd-today" data-cat="ops" data-keywords="today daily briefing summary fresh stale settlement regime rebalance preview conflicts winners losers forward morning">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/today</div>
+              <div class="cmd-aliases">Bare: <code>today</code> · No arguments</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-teal">Daily &amp; Ops</span>
+              <span class="badge b-purple">8 Buttons</span>
+              <button class="copy-btn" data-copy="/today" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Aggregates the entire latest snapshot into one single-screen executive card: data freshness &amp; <code>01:00 UTC</code> settlement state, Long/Short/Gross/Net exposure, TS vs XS gross split, current 5-dimension market regime label, unrounded rebalance turnover &amp; estimated cost preview, total TS/XS conflict count, top 3 seven-day winners and losers, and post-freeze forward tracking status.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Your #1 morning entry point. One tap tells you whether data settled cleanly, how aggressively the book is positioned, what kind of market you are in, and whether today's rebalance is big or quiet — with inline buttons jumping directly into every deeper view.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~5 ms warm</span></div>Strategy A · 2026-12-31  FRESH
+01:00 UTC · settled
+Long 59.7% · Short 88.8%
+Gross 148.5% · Net -29.1%
+TS / XS gross 31.9% / 135.6%
+
+▎ Market regime
+▎ Bearish / Narrow / High Dispersion
+
+Rebalance preview  13.9% · $14 cost
+Conflicts          36
+7d winners         M +0.63% · FF +0.53%
+7d losers          ZAMA -0.42% · SENT -0.25%
+Forward            tracking · 0 days</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 2. /why -->
+        <article class="cmd-card" id="cmd-why" data-cat="explain" data-keywords="why ticker explain position long short flat bridge ts xs buffer drifted held vol gross cap conflict chart">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/why &lt;TICKER&gt; [full]</div>
+              <div class="cmd-aliases">Bare: <code>why ETH</code>, <code>why ETH full</code> · Default concise, <code>full</code> adds sizing &amp; 5-speed table</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Explainability</span>
+              <span class="badge b-blue">1 Chart</span>
+              <span class="badge b-purple">Ticker Keyboard</span>
+              <button class="copy-btn" data-copy="/why ETH full" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Traces a single coin step-by-step through the Strategy A engine: raw directional TS weight (pre-buffer), XS universe average forecast, cross-sectional percentile, and XS weight; sums <code>TS Raw + XS = Unbuffered Target</code>; compares against the coin's <strong>drifted prior weight</strong> to show exact outer-buffer clipping/suppression; and reports annualized blended volatility and gross-cap room. Appending <code>full</code> adds spot price, XS signal, exact buffer half-width, dominant sleeve, FDM, and all 5 horizon forecasts. Renders a 2-panel dark chart (Weight Bridge + Cross-Sectional Context).</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Whenever a position looks counterintuitive (e.g., ETH trending down yet sized LONG). Eliminates black-box guesswork in one message and anchors the 8-button ticker drill-down menu.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Bridge Chart</span><span>~5 ms warm</span></div>🟢 ETH · Strategy A · LONG  (2026-12-31)
+▎ ⚠ Sleeve conflict
+▎ ETH is LONG at +1.52%. XS (+1.99%)
+▎ outweighs negative TS (-0.31% raw).
+
+▸ DIRECTIONAL BREAKOUT · TS
+Forecast -4.07 · TS Raw -0.31%
+▸ RELATIVE STRENGTH · XS
+Univ mean -8.29 · Pct 79.0% · Wt +1.99%
+▸ COMBINED POSITION
+Unbuffered Sum  +1.67% · Buffer Δ -0.15%
+Drifted Held → Target  +1.25% → +1.52%
+Target USD  +$1,519 · Vol 67.7% ann.</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3. /speeds -->
+        <article class="cmd-card" id="cmd-speeds" data-cat="explain" data-keywords="speeds horizons 20d 40d 80d 160d 320d fdm agreement flips performance perf leave one out marginal sharpe correlation heatmap">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/speeds &lt;TICKER&gt; [lookback] &nbsp;|&nbsp; /speeds perf [lookback]</div>
+              <div class="cmd-aliases">Aliases: <code>/speeds performance [lookback]</code> · Defaults: <code>120d</code> (ticker), <code>all</code> (perf)</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Explainability</span>
+              <span class="badge b-blue">1–2 Charts</span>
+              <span class="badge b-purple">Ticker Keyboard</span>
+              <button class="copy-btn" data-copy="/speeds ETH 120d" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p><strong>Ticker mode (<code>/speeds ETH 120d</code>):</strong> Displays all 5 breakout horizons (<code>20d, 40d, 80d, 160d, 320d</code>), each speed's individual forecast, direction, eligibility gate, active Carver Table 96 FDM, combined forecast, % agreement across speeds, and flips within the last 14 days — plus a 2-panel bar + multi-horizon trajectory chart.</p>
+              <p><strong>Performance mode (<code>/speeds perf 1y</code>):</strong> Evaluates each horizon across the universe as a standalone volatility-sized directional portfolio: Sharpe, Max DD, annualized turnover, cost drag, average holding period (days), <strong>leave-one-out marginal ΔSR</strong> (composite Sharpe with minus without that horizon), plus a Sharpe/ΔSR bar chart and 5×5 correlation heatmap.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> See whether fast speeds (20d/40d) are turning early against slow speeds (160d/320d) on a coin, and verify empirically whether slower horizons still earn their keep via diversification even when standalone Sharpe looks modest.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 2-Panel Chart</span><span>~5 ms warm</span></div>ETH · Speeds · 120d
+Hor   Fcast   Dir Elig
+──────────────────────
+20d  +11.86  LONG  yes
+40d   +0.68  LONG  yes
+80d   -9.98 SHORT  yes
+160d  -9.82 SHORT  yes
+320d  -9.17 SHORT  yes
+
+FDM 1.24 · Combined -4.07 · Agree 60%
+▸ RECENT FLIPS · 14D
+20d · 11 days ago  |  40d · 0 days ago</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 4. /eligibility -->
+        <article class="cmd-card" id="cmd-eligibility" data-cat="explain" data-keywords="eligibility elig gate cost drag 0.13 sr maturity history fdm universe pass fail">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/eligibility [&lt;TICKER&gt;]</div>
+              <div class="cmd-aliases">Alias: <code>/elig [ETH]</code> · Omit ticker for universe-wide screening table</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Explainability</span>
+              <span class="badge b-purple">Ticker Keyboard</span>
+              <button class="copy-btn" data-copy="/elig ETH" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Inspects Carver Table 95 quarterly one-way cost screening (<code>≤ 0.13</code> Sharpe cost drag) and daily maturity gating (available price history <code>≥ H</code> days) across all 5 horizons. For a single coin, prints exact history days vs required days, quarterly cost drag vs <code>0.13</code> cap, pass/fail reason, active speed count, and resulting FDM. With no ticker, summarizes how many coins pass, fail the cost gate, or fail maturity at each speed.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Understand why a newly listed coin (like a recent perp listing) only trades 20d–80d, or why a low-volatility asset gets fast speeds cost-gated out instead of churning fees.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~4 ms warm</span></div>Universe eligibility (100 coins)
+Average FDM  1.21
+Hor Pass Cost gate Maturity
+───────────────────────────
+20d  100         0        0
+40d   98         0        2
+80d   94         0        6
+160d  86         0       14
+320d  72         0       28</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5. /conflicts -->
+        <article class="cmd-card" id="cmd-conflicts" data-cat="explain" data-keywords="conflicts disagree ts xs reversal quadrant scatter dominant sleeve negative trend long">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/conflicts [N]</div>
+              <div class="cmd-aliases">Bare: <code>conflicts 15</code> · Default <code>N=15</code> (1–25)</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Explainability</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/conflicts 15" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Scans the active universe for every coin where the directional TS trend and relative-strength XS weight point in opposite directions. Counts full target reversals (<code>TS−/Net+</code> and <code>TS+/Net−</code>), ranks the strongest disagreements showing TS forecast/weight, XS weight/percentile, and which sleeve dominates (<code>XS leads</code> or <code>TS leads</code>), and renders a 4-quadrant scatter chart with de-crowded leader-line coin labels.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Immediately see where your two sleeves are pulling against each other — especially in bear markets where XS buys relative-strength survivors whose raw price trend is still negative.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 4-Quadrant Chart</span><span>~7 ms warm</span></div>36 conflicts · net targets
+▎ TS−/Net+ · 25 of 100 have negative
+▎ trend but positive target.
+▎ TS+/Net− · 0 have positive trend
+▎ but negative target.
+
+▸ TARGET REVERSAL
+🟢 TRX  +4.24% · XS leads
+   TS -1.6 / -0.46% · XS +4.70% / 86%
+🟢 ETH  +1.52% · XS leads
+   TS -4.1 / -0.47% · XS +1.99% / 79%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 6. /replay -->
+        <article class="cmd-card" id="cmd-replay" data-cat="explain" data-keywords="replay historical date reconstruct decision flip context window backtest audit">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/replay &lt;TICKER&gt; [YYYY-MM-DD]</div>
+              <div class="cmd-aliases">Bare: <code>replay ETH 2026-10-15</code> or <code>replay ETH</code> (auto-picks latest flip/change)</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Explainability</span>
+              <span class="badge b-blue">1 Chart</span>
+              <span class="badge b-purple">Ticker Keyboard</span>
+              <button class="copy-btn" data-copy="/replay ETH 2026-10-15" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Point-in-time time machine. Reconstructs the exact model decision on the requested historical close: TS forecast, 5 individual horizon speeds, universe mean &amp; XS percentile, TS Raw + XS → Unbuffered → Buffer Δ → Final Target, plus the realized next-day <code>01:00 UTC</code> execution return and exact portfolio P&amp;L contribution. If you omit the date (or tap the <code>Historical replay</code> button), it automatically selects the coin's latest sign flip (or largest weight change). Plots a ±45-day context chart with a gold vertical date marker.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Post-mortem any past trade or turning point without hindsight bias — verify what the model actually knew at that close and whether the trade made or lost money next open.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + ±45d Chart</span><span>~5 ms warm</span></div>ETH · Replay · 2026-10-15
+▎ Why this target — TS + XS bridge...
+Hor   Fcast   Dir Elig
+──────────────────────
+20d   -8.41 SHORT  yes
+...
+▸ NEXT OPEN · 2026-10-16
+Next-day return  -1.84%
+Contribution     +0.032%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 7. /bc /mc /chart_breakout -->
+        <article class="cmd-card" id="cmd-bc" data-cat="signals" data-keywords="bc mc chart_breakout ticker chart standalone sharpe buy and hold price forecast rank weight horizons contribution legacy">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/bc &lt;TICKER&gt; [lookback] [legacy]</div>
+              <div class="cmd-aliases">Aliases: <code>/mc</code>, <code>/chart_breakout</code> · Default lookback: <code>all</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-blue">Signals &amp; Charts</span>
+              <span class="badge b-blue">4 Charts</span>
+              <span class="badge b-purple">Ticker Keyboard</span>
+              <button class="copy-btn" data-copy="/bc ETH 6m" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Displays a clean summary card (Standalone Breakout SR, Current Side &amp; Target Weight, TS Forecast, XS Percentile, Cumulative Portfolio Contribution) and sends a 4-chart media group: (1) Standalone Breakout equity vs Buy-and-Hold + Cumulative Portfolio Contribution, (2) Price &amp; Composite Forecast, (3) XS Percentile &amp; TS/XS/Held Weights, and (4) All 5 Individual Breakout Speeds (20d–320d) with position-flip markers.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Complete visual tear-sheet for any coin in 6 milliseconds (warm). Compare how trend-following behaves on that asset vs holding spot, and see when Strategy A entered, scaled, or flipped it.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 4 Charts</span><span>~6 ms warm</span></div>ETH · 6m
+Strategy A · 01:00 UTC · 25% vol / 3× cap
+Standalone SR   +0.52
+Current target  LONG +1.52%
+TS forecast     -4.07
+XS percentile   79.0%
+Contribution    +0.418%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 8. /mom_sig_str & /breakout_sig_str (+ sr & sector family) -->
+        <article class="cmd-card" id="cmd-signals" data-cat="signals" data-keywords="mom_sig_str breakout_sig_str mom_sig_sr breakout_sig_sr mom_l1 breakout_l1 mom_eth_beta breakout_eth_beta mom_sol_beta breakout_sol_beta mom_meme breakout_meme mom_sr_100 breakout_sr_100 mom_str_100 breakout_str_100 sector signals strength sharpe legacy">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/mom_sig_str &nbsp;|&nbsp; /mom_sig_sr &nbsp;|&nbsp; /breakout_sig_* &nbsp;[N] [lookback] [legacy]</div>
+              <div class="cmd-aliases">16 unified commands: <code>{mom|breakout}_{sig_str, sig_sr, l1, eth_beta, sol_beta, meme, sr_100, str_100}</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-blue">Signals &amp; Charts</span>
+              <span class="badge b-teal">16 Commands</span>
+              <button class="copy-btn" data-copy="/breakout_sig_str 10 90d" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Both <code>mom_*</code> and <code>breakout_*</code> families read the exact same Strategy A snapshot (retiring per-coin <code>.pkl</code> re-optimization unless <code>legacy</code> is appended):</p>
+              <p>• <strong>Strength family</strong> (<code>*_sig_str</code>, <code>*_str_100</code>, and sector filters <code>*_l1</code>, <code>*_eth_beta</code>, <code>*_sol_beta</code>, <code>*_meme</code>): splits Positive vs Negative XS coins ranked by relative-strength percentile.<br/>
+              • <strong>Sharpe family</strong> (<code>*_sig_sr</code>, <code>*_sr_100</code>): splits Positive vs Negative TS trend coins ranked by individual coin standalone breakout Sharpe over <code>[lookback]</code> (requires ≥30 valid returns; display-only).</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Scan market leadership or laggards across the whole universe or within a specific narrative sector (L1s, ETH Beta, SOL Beta, Memes) using mobile-friendly 2-line cards that never wrap.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (Mobile Cards)</span><span>~15 ms warm</span></div>Relative strength · SR · all
+▸ POSITIVE XS
+🟢 JST  +5.27% · LONG
+   TS +13.7 · XS LONG · Rk 97% · SR +3.20
+🟢 HYPE +3.98% · LONG
+   TS +1.9 · XS LONG · Rk 97% · SR -0.24
+▸ NEGATIVE XS
+🔴 FET  -2.82% · SHORT
+   TS -16.5 · XS SHORT · Rk 1% · SR +0.48</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 9. /changes -->
+        <article class="cmd-card" id="cmd-changes" data-cat="signals" data-keywords="changes delta target driver forecast relative strength volatility buffer entry exit">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/changes [N] [lookback]</div>
+              <div class="cmd-aliases">Bare: <code>changes 10 7d</code> · Defaults: <code>N=10</code>, <code>lookback=1d</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-blue">Signals &amp; Charts</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/changes 10 1d" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Ranks the top <code>N</code> coins with the largest absolute change in target weight over <code>[lookback]</code> and decomposes <em>why</em> each weight moved — labeling the primary driver as <code>Forecast</code>, <code>Rel Strength</code>, <code>Volatility</code>, <code>Buffer</code>, or <code>Entry/Exit</code> alongside Forecast Δ and Rank Δ, plus a horizontal target-change bar chart.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> See what actually moved the book today or this week — distinguish genuine trend/leadership shifts from volatility rescaling or buffer threshold crossings.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Delta Chart</span><span>~6 ms warm</span></div>Target Δ · 1d
+▎ Driver estimates the largest effect
+▎ on the target change.
+
+🔴 PRL  -1.42%
+   Forecast Δ -3.10 · Rank Δ -14.0%
+   Driver  Rel Strength
+🟢 VVV  +1.18%
+   Forecast Δ +4.85 · Rank Δ +9.0%
+   Driver  Forecast</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 10. /distribution -->
+        <article class="cmd-card" id="cmd-distribution" data-cat="signals" data-keywords="distribution breadth interquartile p25 p75 average forecast spaghetti paths">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/distribution [lookback]</div>
+              <div class="cmd-aliases">Bare: <code>distribution 180d</code> · Default: <code>180d</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-blue">Signals &amp; Charts</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/distribution 180d" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Computes the cross-sectional distribution of composite breakout forecasts across all active coins (universe count, average, P25, P75, and positive trend breadth with a visual bar meter) and plots every coin's forecast trajectory faintly behind bold P25, P75, and Average signal curves over <code>[lookback]</code>.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Instantly gauge market-wide trend health — see whether a rally is broad-based (breadth &gt; 60%) or narrow, and whether dispersion (P75–P25) is widening or compressing.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Spaghetti Chart</span><span>~7 ms warm</span></div>Distribution · 180d
+Universe   100
+Average    -8.29
+P25 / P75  -13.28 / -5.27
+
+▸ POSITIVE BREADTH
+▓░░░░░░░ 11%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 11. /portfolio -->
+        <article class="cmd-card" id="cmd-portfolio" data-cat="portfolio" data-keywords="portfolio targets sizing long short gross net quantities share usd chart table cjk">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/portfolio [share|usd] [lookback]</div>
+              <div class="cmd-aliases">Bare: <code>portfolio</code>, <code>portfolio usd 90d</code> · Default: <code>share</code>, no risk chart unless lookback given</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-green">Portfolio &amp; Risk</span>
+              <span class="badge b-blue">1–2 Charts</span>
+              <span class="badge b-purple">6 Buttons</span>
+              <button class="copy-btn" data-copy="/portfolio share" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Lists <strong>every active target position</strong> split cleanly into LONGS and SHORTS, rounded to Binance Futures lot steps &amp; minimum notionals (using a 6-hour TTL exchange-rules cache, retrying failures after 60s). Uses strict 33-column display-width-aligned tables (even for CJK coins like <code>币安人生</code>) showing absolute <code>$k</code>, compact <code>Qty</code>, breakout strength <code>Str</code>, XS percentile <code>Rk</code>, and full-history standalone <code>SR</code>. Sends a composition bar chart of the 30 largest targets (plus exposure history chart if a lookback is given) and inline buttons to toggle <code>USD</code>/<code>Share</code> or jump to Rebalance, Sleeves, Conflicts, or Diversification.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Your master target-book sheet — inspect the complete long/short lineup, verify TS vs XS gross/net exposure, and grab exchange-rounded sizes in one glance.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (≤33 cols)</span><span>~20 ms warm</span></div>Portfolio · $100,000
+Target L 59.7% · S 88.8%
+Gross 148.5% · Net -29.1%
+TS G/N 31.9% / -29.1% · XS G 135.6%
+
+LONGS 36 | $59.71k
+Coin       $k   Qty   Str Rk   SR
+─────────────────────────────────
+JST      5.27 30.2k +13.7 97 +3.2
+币安人生 3.54 6.08k  +5.7 97 +0.8
+ETH      1.52  0.94  -4.1 79 +0.5</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 12. /rebalance -->
+        <article class="cmd-card" id="cmd-rebalance" data-cat="portfolio" data-keywords="rebalance trades open close flip reduce increase turnover fee slippage buffer skipped suppressed">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/rebalance</div>
+              <div class="cmd-aliases">Bare: <code>rebalance</code> · Read-only model held → buffered target delta</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-green">Portfolio &amp; Risk</span>
+              <button class="copy-btn" data-copy="/rebalance" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Computes the exact trade list from the model's <strong>drift-adjusted held weights</strong> to today's buffered targets, respecting Binance lot sizes and minimum notionals. Displays top-line one-way turnover (% and $), estimated taker fee + 5 bps slippage ($ and bps of capital), and the exact count and notional of trades <strong>suppressed by the 10% final buffer</strong>. Classifies every executable trade as <code>OPEN</code>, <code>CLOSE</code>, <code>FLIP</code>, <code>REDUCE</code>, or <code>INCREASE</code> in clean 2-line mobile cards.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Your daily execution blotter before placing trades at <code>01:00 UTC</code> — and direct proof of how much cost the 10% buffer saved you today.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~18 ms warm</span></div>Rebalance · $100,000 · read-only
+One-way turnover    12.48% · $12,478
+Fee + slippage      $12 · 1.25 bps
+10% buffer skipped  31 · $2,127
+
+▸ 66 TRADES · HELD → TARGET
+🟢 PRL  REDUCE
+   Trade $ +1,420 · Qty +12.4k · Tgt -0.85%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 13. /portfolio_momo & /portfolio_breakout -->
+        <article class="cmd-card" id="cmd-account" data-cat="portfolio" data-keywords="portfolio_momo portfolio_breakout binance live positions actual target discrepancy gap aligned hedge mode legacy">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/portfolio_momo [legacy] &nbsp;|&nbsp; /portfolio_breakout [legacy]</div>
+              <div class="cmd-aliases">Bare: <code>portfolio_momo</code>, <code>portfolio_breakout</code> · Requires Binance API read access (private chat / allowlist)</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-green">Portfolio &amp; Risk</span>
+              <span class="badge b-coral">Private / Auth</span>
+              <button class="copy-btn" data-copy="/portfolio_momo" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Fetches your live open Binance USD-M futures positions (netting both legs if hedge mode is active), converts each signed notional to actual portfolio weight on the model sizing base, and compares it side-by-side against Strategy A's target weight: showing <code>Actual / Target</code>, exact weight &amp; dollar discrepancy (<code>Δ wt / Δ $</code>), TS and XS sleeve directions, directional alignment (<code>YES/NO</code>), and standalone SR. Also flags open Binance positions not covered by the model universe. Automatically blocked in non-private chats unless explicitly allowlisted.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Reconcile your real exchange book against the model — spot under-sized winners, stale positions pointing the wrong way, or drift gaps that need trimming.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (Live Account)</span><span>Binance REST</span></div>Binance · account vs model
+▎ Actual − model target on $100,000 base.
+
+🟢 ETH · LONG · $1,000
+Actual / Target  +1.00% / +1.52%
+Δ wt / Δ $       -0.52% / -$519
+TS / XS          SHORT / LONG
+Aligned / SR     YES / +0.52</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 14. /risk -->
+        <article class="cmd-card" id="cmd-risk" data-cat="portfolio" data-keywords="risk exposure gross net long short ex-ante realized volatility btc beta sector concentration contributors">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/risk [share|usd] [lookback]</div>
+              <div class="cmd-aliases">Bare: <code>risk share 1y</code>, <code>risk usd 90d</code> · Defaults: <code>share</code>, <code>1y</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-green">Portfolio &amp; Risk</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/risk share 1y" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Reports current Long/Short/Gross/Net target exposure, compares <strong>ex-ante (forecast) volatility</strong> against <strong>60-day realized volatility</strong>, calculates rolling <strong>60-day BTC beta</strong>, breaks down gross &amp; net exposure across sectors (<code>L1, ETH Beta, SOL Beta, Meme, Other</code>), lists the top 8 coins by portfolio variance risk share, and sends an exposure history chart over <code>[lookback]</code>. When triggered via a ticker's <code>Risk</code> button, prepends that specific coin's target, annual vol, and realized risk share.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Monitor whether realized vol is running hot or cold vs your 25% target, check hidden BTC directional beta, and spot sector or single-coin risk crowding before it hurts.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Exposure Chart</span><span>~8 ms warm</span></div>Risk · 1y
+Long 59.7% · Short 88.8%
+Gross 148.5% · Net -29.1%
+Ex-ante vol       24.8%
+Realized vol 60d  27.4%
+BTC beta 60d      -0.21
+▸ SECTOR CONCENTRATION (≤34 col table)
+▸ TOP RISK CONTRIBUTORS (Top 8)</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 15. /diversification -->
+        <article class="cmd-card" id="cmd-div" data-cat="portfolio" data-keywords="diversification div neff effective bets correlation sleeve vol benefit coin sector risk share">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/diversification [lookback]</div>
+              <div class="cmd-aliases">Alias: <code>/div [1y]</code> · Default: <code>1y</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-green">Portfolio &amp; Risk</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/div 1y" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Measures how much independent risk is actually working for you: annualized TS vol, XS vol, and Netted vol; the <strong>diversification benefit %</strong> (risk reduction from combining TS + XS vs holding them unnetted); rolling 60d &amp; window TS/XS correlation; <strong>effective number of independent bets</strong> (<code>N_eff</code> by both weight Herfindahl and covariance risk-contribution Herfindahl); and top coin &amp; sector risk shares — plus a 2-panel chart of Top Risk Contributors and Rolling 60d TS/XS Correlation.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Verify that your 100-coin book isn't secretly acting like 3 giant correlated bets, and confirm that combining TS + XS is genuinely cutting portfolio volatility.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 2-Panel Chart</span><span>~6 ms warm</span></div>Diversification · 1y
+▸ ANNUALIZED VOLATILITY
+TS / XS                  20.1% / 17.7%
+Netted                   30.6%
+Diversification benefit  19.0%
+TS/XS corr · 60d         +0.37
+▸ EFFECTIVE BETS · N_EFF
+Weight 54.2  ·  Risk 28.6</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 16. /sleeves -->
+        <article class="cmd-card" id="cmd-sleeves" data-cat="performance" data-keywords="sleeves ts xs netted total isolated pairs sharpe drawdown vol correlation diversification benefit">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/sleeves [lookback]</div>
+              <div class="cmd-aliases">Bare: <code>sleeves</code>, <code>sleeves 90d</code> · Default: <code>all</code> (includes 30d/90d/1y split)</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-purple">Performance</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/sleeves 1y" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Breaks Strategy A into its 4 components — <strong>TS Directional (gross)</strong>, <strong>XS Continuous Demeaned (gross)</strong>, <strong>Netted Two-Sleeve Total (net)</strong>, and <strong>Isolated Pairs Sidecar (separate)</strong>. For each, reports live exposure (Long/Short/Gross/Net), compounded return, Sharpe, Max DD, annualized vol, rolling 60d TS/XS correlation, and diversification benefit — accompanied by a 2-panel cumulative sleeve growth &amp; rolling 60d correlation chart.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> See which engine is carrying the portfolio right now — e.g., whether XS relative-strength dispersion is offsetting a choppy TS stretch, or whether TS directional shorts are driving crisis alpha.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Sleeve Chart</span><span>~10 ms warm</span></div>Sleeves · all
+Rolling TS/XS · 60d      +0.37
+Diversification benefit  19.0%
+
+TS Directional · gross
+Return +165.0% · SR +0.76 · DD -22.9%
+XS Continuous Demeaned · gross
+Return +455.3% · SR +1.41 · DD -25.5%
+Netted Two-Sleeve Total
+Return +991.2% · SR +1.22 · DD -38.6%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 17. /pairs & /breakout_pairs -->
+        <article class="cmd-card" id="cmd-pairs" data-cat="performance" data-keywords="pairs breakout_pairs ethbtc solbtc xrpbtc hypebtc zecbtc strategy 28 vol ratio hedge effectiveness concentration legacy">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/pairs [legacy] &nbsp;|&nbsp; /breakout_pairs [legacy]</div>
+              <div class="cmd-aliases">Bare: <code>pairs</code>, <code>breakout_pairs</code> · Strictly isolated from <code>/portfolio</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-purple">Performance</span>
+              <span class="badge b-blue">1 Chart</span>
+              <button class="copy-btn" data-copy="/pairs" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Reports the 5 canonical hindsight-selected BTC crosses (<code>ETHBTC, SOLBTC, XRPBTC, HYPEBTC, ZECBTC</code>) using Strategy 28 volatility-ratio hedging (<code>R_t = vol_alt / vol_BTC</code>), blended vol sizing, and 10% buffer at <code>MOMO_PAIRS_TARGET_VOL</code> (default 10%). Shows each pair's forecast, <code>R_t</code>, standalone SR, Alt &amp; BTC hedge leg weights/$k, cumulative return, Max DD, <strong>hedge volatility reduction %</strong>, <strong>concentration share</strong> (tagging the largest share), Net BTC total counted once, and a 2-panel cumulative return &amp; concentration chart.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Monitor the isolated BTC pairs sidecar separately without polluting your primary portfolio — checking both whether the BTC hedge is actually cutting spread vol and how concentrated the sleeve is in any one cross.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Pairs Chart</span><span>~6 ms warm</span></div>Isolated BTC crosses (2026-12-31)
+▎ Strategy 28 · Rₜ = alt vol / BTC vol
+▎ 5 hindsight-selected BTC crosses.
+
+ETHBTC  [Highest share]
+Forecast +7.25 · Rₜ 0.99 · SR +0.07
+Alt +8.85% / +$8.85k · BTC -8.79%
+Ret +1.5% · DD -11.8% · Hedge red. 40.8%
+Share 26.6%  |  Net BTC total -4.0%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 18. /attribution -->
+        <article class="cmd-card" id="cmd-attribution" data-cat="performance" data-keywords="attribution attr ticker sector strategy drawdown pnl contribution cost drag funding risk share worst coins">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/attribution [mode | TICKER] [lookback] [N]</div>
+              <div class="cmd-aliases">Alias: <code>/attr</code> · Modes: <code>summary</code> (default), <code>ticker</code>, <code>sector</code>, <code>strategy</code>, <code>drawdown</code>, or any coin · Default: <code>30d</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-purple">Performance</span>
+              <span class="badge b-blue">1 Chart</span>
+              <span class="badge b-purple">Mode Buttons</span>
+              <button class="copy-btn" data-copy="/attr 30d" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Sums exact daily ledger contributions (reconciled to <code>portfolio.net_return</code> to <code>5.5e-17</code> across all 2,672 days, including exit fees &amp; boundary funding) across 6 modes:</p>
+              <p>• <code>/attr 30d</code> — Strategy summary + Top Contributors &amp; Detractors.<br/>
+              • <code>/attr ticker 7d 10</code> — Largest absolute P&amp;L movers with $ impact, risk share %, avg |weight|, cost drag, funding P&amp;L, and standalone SR.<br/>
+              • <code>/attr sector 90d</code> — Rolled up by L1, ETH Beta, SOL Beta, Meme, Other.<br/>
+              • <code>/attr strategy 1y</code> — TS Gross vs XS Gross vs Costs &amp; Slippage vs Funding vs Net Total.<br/>
+              • <code>/attr ETH 6m</code> — Single-coin cumulative portfolio contribution vs standalone curve.<br/>
+              • <code>/attr drawdown [1y]</code> — Auto-detects current drawdown (&gt;2%) or worst peak-to-trough decline in window, listing the latest matching peak, trough, sleeve loss split, and worst coins.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Separate "coins that trend well on paper" (standalone SR) from "coins that actually made or lost real portfolio dollars after sizing, costs, and funding."
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + P&amp;L Bar Chart</span><span>~7 ms warm</span></div>Attribution · drawdown · 1y
+▎ Max drawdown: 2026-06-14 → 2026-08-29
+▎ Loss -23.6% (n=77)
+▸ STRATEGY CONTRIBUTION
+TS gross   -11.2% · -$11,200
+XS gross   -10.1% · -$10,100
+Costs/Fund -2.3%
+▸ WORST COINS
+🔴 COIN_X · -1.82% · -$1.82k
+   Risk 8.4% · Avg |wt| 2.10% · Cost -0.14%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 19. /performance -->
+        <article class="cmd-card" id="cmd-performance" data-cat="performance" data-keywords="performance returns sharpe max drawdown volatility benchmark btc eth correlation beta relative wealth">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/performance [lookback] [ASSET]</div>
+              <div class="cmd-aliases">Bare: <code>performance 1y</code>, <code>performance 1y BTC</code> · Default: <code>1y</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-purple">Performance</span>
+              <span class="badge b-blue">2–3 Charts</span>
+              <button class="copy-btn" data-copy="/performance 1y BTC" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Reports net portfolio compounded return, Sharpe, Max DD (properly anchored at starting equity <code>1.0</code>), and annualized volatility over <code>[lookback]</code>. When an optional benchmark <code>[ASSET]</code> (e.g. <code>BTC</code>, <code>ETH</code>, <code>SOL</code>) is provided, aligns benchmark returns on the exact <strong><code>01:00 UTC → 01:00 UTC</code></strong> execution schedule, charges one-time entry taker+slippage cost, computes excess return, correlation, and beta, and sends Equity Growth, Drawdown, and Relative Wealth charts.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Apples-to-apples performance check against buy-and-hold BTC/ETH over any timeframe without timing bias or hidden beta illusions.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 3 Charts</span><span>~6 ms warm</span></div>Performance · 1y
+▸ NETTED PORTFOLIO
+Return +32.5% · Sharpe +1.05
+Max DD -23.7% · Ann vol 30.8%
+▸ BTC (2026-01-01 → 2026-12-31)
+Return -12.4% · Sharpe -0.18 · DD -41.2%
+Excess +44.9% · Corr +0.08 · Beta +0.05</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 20. /regime -->
+        <article class="cmd-card" id="cmd-regime" data-cat="research" data-keywords="regime market direction breadth dispersion correlation volatility historical buckets observational">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/regime [lookback]</div>
+              <div class="cmd-aliases">Bare: <code>regime 90d</code> · Default timeline: <code>90d</code> (buckets always use full history)</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Research</span>
+              <span class="badge b-blue">2 Charts</span>
+              <button class="copy-btn" data-copy="/regime 90d" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Observational 5-dimension market environment monitor: (1) <strong>Direction</strong> (universe mean forecast), (2) <strong>Breadth</strong> (% positive forecasts), (3) <strong>Dispersion</strong> (P75−P25 forecast spread), (4) <strong>Correlation</strong> (rolling 30d mean pairwise return correlation), and (5) <strong>Volatility</strong> (cross-sectional median annualized vol), each with its historical percentile bar. Groups full-history returns by the <em>prior day's</em> regime (strictly causal) to show TS, XS, and Netted Sharpe &amp; annualized return across comparable historical conditions with observation counts <code>n</code>. Sends both a Regime Timeline chart and a Historical Sleeve Sharpe by Regime bar chart.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Calibrate realistic expectations in any environment — e.g., see historically how strongly XS outperforms during high-dispersion / low-correlation markets vs muted low-dispersion chop. Strictly observational; never alters weights.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 2 Charts</span><span>~7 ms warm</span></div>Market regime · 90d
+▎ Bearish / Narrow / High Dispersion
+▎ Observational only · never changes sizing.
+
+Direction -8.29   ▓░░░░░░░ 14%
+Breadth   11.0%   ▓░░░░░░░ 11%
+Dispersion 8.01   ▓▓▓▓▓▓░░ 78%
+Correlation +0.53 ▓▓▓▓▓░░░ 64%
+▸ FULL HISTORY · PRIOR REGIME (n days)</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 21. /model -->
+        <article class="cmd-card" id="cmd-model" data-cat="research" data-keywords="model config settings disjoint research periods design confirmation holdout forward full aggregate">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/model</div>
+              <div class="cmd-aliases">Bare: <code>model</code> · Settings, plain-English spec &amp; disjoint period Sharpes</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Research</span>
+              <button class="copy-btn" data-copy="/model" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Displays a 3-line plain-English summary of Strategy A, active runtime settings (<code>model</code>, <code>config_id</code>, sizing base, vol target, gross cap, final buffer, taker share, slippage), and <strong>strictly non-overlapping</strong> research samples: <code>Design 2022–2024</code>, <code>OOS Confirmation 2025</code>, <code>OOS Holdout 2026</code>, and <code>Forward Live</code> (strictly after freeze) with exact observation counts <code>n</code>, keeping <code>Full 2022–present</code> clearly segregated as an aggregate.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Verify active risk settings after any <code>.env</code> tweak and audit true out-of-sample evidence without overlapping calendar windows inflating confidence.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~3.5 ms warm</span></div>Strategy A · 2026-12-31
+Model carver_v4_bo_two_cont_ex_fast5
+Config 0e6f40858ae684e9e218 · 3.0× · 10% buf
+
+▸ DISJOINT RESEARCH PERIODS
+Design 2022–2024       n=1096 · SR +0.516
+OOS Confirmation 2025  n=365  · SR +1.635
+OOS Holdout 2026       n=365  · SR +1.053
+Forward Live           n=0    · SR n/a
+▸ AGGREGATE ONLY
+Full 2022–present      n=1826 · SR +0.855</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 22. /forward -->
+        <article class="cmd-card" id="cmd-forward" data-cat="research" data-keywords="forward live out of sample post freeze tracking config_frozen_at">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/forward</div>
+              <div class="cmd-aliases">Bare: <code>forward</code> · True post-freeze forward model tracking</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Research</span>
+              <span class="badge b-blue">Chart (≥2d)</span>
+              <button class="copy-btn" data-copy="/forward" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Reads the cross-process-locked <code>forward_tracking.json</code> freeze date for the active <code>config_id</code> (or <code>MOMO_CONFIG_FROZEN_AT</code>) and reports <strong>only</strong> settled model returns strictly after the freeze date (observations, cumulative return, Sharpe, Max DD, annualized turnover) next to the disjoint historical baselines. Once ≥2 forward days settle, generates an equity chart comparing live forward performance against the compounded pre-freeze historical daily mean.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Honest live accountability — track how Strategy A performs strictly <em>after</em> you froze its configuration, completely uncontaminated by backtest selection bias.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~3.6 ms warm</span></div>Forward Live  [tracking]
+Post-freeze model returns
+Config         0e6f40858ae684e9e218
+Frozen         2026-12-31
+Settled days   0
+Cumulative ret —  ·  Sharpe n/a
+▸ DISJOINT RESEARCH PERIODS ...</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 23. /learn -->
+        <article class="cmd-card" id="cmd-learn" data-cat="research" data-keywords="learn education ts xs pairs buffering buffer fdm speeds vol regime live example">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/learn [topic]</div>
+              <div class="cmd-aliases">Topics: <code>ts</code>, <code>xs</code>, <code>pairs</code>, <code>buffering</code> (<code>buffer</code>), <code>fdm</code> (<code>speeds</code>), <code>vol</code>, <code>regime</code></div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-gold">Research</span>
+              <span class="badge b-purple">Topic Buttons</span>
+              <button class="copy-btn" data-copy="/learn xs" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How it works</div>
+              <p>Explains any core Strategy A mechanic in clear plain English AND dynamically pulls a <strong>real live coin from today's snapshot</strong> to illustrate it (e.g., today's top conflict coin for <code>xs</code>, an actual buffer-suppressed coin for <code>buffering</code>, a 5-speed coin for <code>fdm</code>, the highest-share BTC cross for <code>pairs</code>). Includes quick topic buttons underneath.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use it:</strong> Build intuition rapidly using real numbers from today's book rather than abstract textbook formulas.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~4 ms warm</span></div>XS · relative strength
+Subtract the universe average to compare
+peers. A falling coin can still be
+stronger than its peers and reverse.
+
+▎ Snapshot example · 2026-12-31
+▎ TRX · TS -1.6 · Mean -8.29
+▎ XS +4.70% · Target +4.24%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 24. /execution, /health, /manual /help -->
+        <article class="cmd-card" id="cmd-ops" data-cat="ops" data-keywords="execution telemetry slippage overnight drift benchmark shortfall sqlite adv tier health fresh stale coverage manual help">
+          <div class="cmd-head">
+            <div>
+              <div class="cmd-syntax">/execution &nbsp;|&nbsp; /health &nbsp;|&nbsp; /help (/manual)</div>
+              <div class="cmd-aliases">Operations &amp; telemetry suite · 100% read-only</div>
+            </div>
+            <div class="cmd-meta">
+              <span class="badge b-teal">Daily &amp; Ops</span>
+              <span class="badge b-purple">Help Buttons</span>
+              <button class="copy-btn" data-copy="/health" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="cmd-body">
+            <div>
+              <div class="cmd-section-label">How they work</div>
+              <p>• <strong><code>/execution</code>:</strong> Opens <code>execution_telemetry.sqlite</code> strictly read-only (never creates or migrates the DB) and prints mean, median, and p95 basis points overall and by ADV liquidity tier (positive = adverse). Explicitly separates <strong><code>00:00 → 01:00 UTC</code> overnight market drift</strong> from <strong><code>01:00 UTC → submit</code> drift</strong> and <strong><code>01:00 UTC → fill</code> shortfall</strong>, alongside legacy midnight metrics.</p>
+              <p>• <strong><code>/health</code>:</strong> Verifies FRESH/STALE status, data cutoff, generation timestamp, universe date (<code>universe_as_of</code>), exact <code>01:00 UTC</code> open coverage %, daily fallback count, missing final opens, and whether returns are <code>settled</code> or <code>pending</code> (between 00:00 and 01:05 UTC).</p>
+              <p>• <strong><code>/help</code> / <code>/manual</code>:</strong> 5-section in-chat directory (Signals, Portfolio, Performance, Research, Operations) with quick navigation buttons.</p>
+              <div class="cmd-why">
+                <strong>Why you'd use them:</strong> Check <code>/health</code> after <code>01:05 UTC</code> to verify clean data settlement, audit real trading friction vs the 5 bps backtest assumption on <code>/execution</code>, and pull up <code>/help</code> anytime as a quick reminder.
+              </div>
+            </div>
+            <div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (/health)</span><span>~4 ms warm</span></div>Snapshot health  [FRESH]
+Cutoff            2026-12-31
+Universe          100 · 2026-10-04
+Config            0e6f40858ae684e9e218
+Refresh fallback  no
+▸ 01:00 UTC COVERAGE
+Exact             99.9% · 125276/125379
+Daily fallback    103 · Missing final 0
+Final open complete · returns settled</div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- SECTION 6: INTERACTIVE BUTTONS -->
+    <section id="keyboards">
+      <h2>6. Interactive Telegram Keyboards</h2>
+      <p>
+        Instead of re-typing ticker names and flags on mobile, the bot attaches <strong>6 context-aware inline keyboards</strong> directly under messages. A checkmark (<code>✓</code>) highlights your current view, and a 2-second deduplication window prevents accidental double-taps from spamming replies.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Ticker Action Keyboard (8 Buttons)</h4>
+          <p>Attached to <code>/why</code>, <code>/speeds</code>, <code>/bc</code>, <code>/mc</code>, <code>/elig &lt;TICKER&gt;</code>, <code>/attr &lt;TICKER&gt;</code>, <code>/replay</code>, and benchmarked <code>/performance</code>:</p>
+          <div class="tg-kb">
+            <div class="tg-btn active">✓ Why this position?</div>
+            <div class="tg-btn">Forecast speeds</div>
+            <div class="tg-btn">Performance</div>
+            <div class="tg-btn">Contribution</div>
+            <div class="tg-btn">Cost eligibility</div>
+            <div class="tg-btn">Risk</div>
+            <div class="tg-btn">Historical replay</div>
+            <div class="tg-btn">View chart</div>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Context Navigation Keyboards (5 Menus)</h4>
+          <p>• <strong><code>/today</code> keyboard:</strong> Portfolio · Rebalance · Sleeves · Regime · Conflicts · Attribution 30d · Forward · Help</p>
+          <p>• <strong><code>/portfolio</code> keyboard:</strong> Toggle <code>USD</code> / <code>Share</code> · Rebalance · Sleeves · Conflicts · Diversification</p>
+          <p>• <strong><code>/attribution</code> keyboard:</strong> Switches seamlessly between <code>Tickers</code>, <code>Sectors</code>, <code>Strategy</code>, and <code>Drawdown</code> while preserving your chosen lookback window.</p>
+          <p>• <strong><code>/help</code> &amp; <code>/learn</code> keyboards:</strong> One-tap jumps to Today Briefing, Regime, Conflicts, and every Strategy A lesson topic.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7: CHART CATALOG -->
+    <section id="charts">
+      <h2>7. Visual Chart Catalog (16 Dark-Theme Charts)</h2>
+      <p>
+        All charts render in memory using a thread-safe native <strong>Matplotlib Agg</strong> dark-theme engine (<code>#10131C</code> canvas, <code>#26313D</code> rounded frame, teal/blue/gold/coral palette) with pre-builder LRU PNG caching — turning former 25-second Kaleido waits into <strong>~200–350 ms cold / ~5 ms warm</strong> responses.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Command</th>
+              <th>Charts Generated</th>
+              <th>What to Look For Visually</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>/why ETH</code></td><td>1 · Weight Bridge + Cross-Sectional Context</td><td>Verifies <code>TS Raw + XS = Unbuffered</code>, buffer trim vs <code>Drifted Held</code> dashed line, and where the coin sits vs universe P25/Mean/P75.</td></tr>
+            <tr><td><code>/speeds ETH</code></td><td>1 · 5-Horizon Bar + Recent Trajectory</td><td>Spot fast speeds (20d/40d) diverging from slow speeds (160d/320d) before the composite flips.</td></tr>
+            <tr><td><code>/speeds perf</code></td><td>2 · Horizon Sharpe/ΔSR + 5×5 Corr Heatmap</td><td>Check whether slower horizons have low correlation and positive leave-one-out ΔSR.</td></tr>
+            <tr><td><code>/bc</code> / <code>/mc ETH</code></td><td>4 · Returns+Contrib, Price+Fcast, Rank+Weights, 5 Speeds</td><td>Full visual audit of trend effectiveness vs buy-and-hold, exact entry/exit weights, and individual horizon paths.</td></tr>
+            <tr><td><code>/conflicts</code></td><td>1 · TS vs XS 4-Quadrant Scatter</td><td>Visualizes all aligned longs/shorts vs opposing <code>TS−/XS+</code> and <code>TS+/XS−</code> conflict clusters.</td></tr>
+            <tr><td><code>/portfolio</code></td><td>1 (+1 w/ lookback) · Top-30 Horizontal Target Bars</td><td>Quickly scan largest long (teal) and short (coral) concentration in share % or USD.</td></tr>
+            <tr><td><code>/risk</code></td><td>1 · Exposure History (Long, Short, Gross, Net)</td><td>Track how directional net exposure expands in trends and compresses in chop over time.</td></tr>
+            <tr><td><code>/diversification</code></td><td>1 · Top Risk Shares + Rolling 60d TS/XS Corr</td><td>Spot concentration spikes or correlation surges eroding sleeve diversification.</td></tr>
+            <tr><td><code>/sleeves</code></td><td>1 · Cumulative Sleeve Growth + Rolling 60d Corr</td><td>Compare TS, XS, Netted Total, and Pairs equity curves side-by-side over any window.</td></tr>
+            <tr><td><code>/pairs</code></td><td>1 · 5-Pair Cumulative Return + Concentration Bars</td><td>Inspect which BTC cross is driving sidecar P&amp;L and highlight ZEC/top concentration share.</td></tr>
+            <tr><td><code>/attribution</code></td><td>1 · Dynamic P&amp;L Waterfall / Bar / Curve</td><td>Top winners vs losers (summary/ticker/drawdown), sector bars, strategy waterfall, or single-coin cumulative curve.</td></tr>
+            <tr><td><code>/performance</code></td><td>2 (+1 w/ Asset) · Equity, Drawdown, Relative Wealth</td><td>Compare net compounded growth, underwater depth, and Strategy A / Benchmark outperformance ratio.</td></tr>
+            <tr><td><code>/regime</code></td><td>2 · 5-Dim Timeline + Historical Sharpe by Regime</td><td>See current direction/breadth/dispersion/correlation regime and how TS vs XS historically behaved in each bucket.</td></tr>
+            <tr><td><code>/distribution</code></td><td>1 · Universe Spaghetti Paths + P25 / P75 / Mean</td><td>Visualize market-wide breakout breadth and cross-sectional spread compression/expansion.</td></tr>
+            <tr><td><code>/changes</code></td><td>1 · Largest Target Weight Deltas</td><td>Immediate visual ranking of the biggest additions (teal) and cuts (coral) over the lookback.</td></tr>
+            <tr><td><code>/replay</code> &amp; <code>/forward</code></td><td>1 · ±45d Replay Context / Post-Freeze Equity vs Mean</td><td>Inspect decision context around a past date or track live forward compounding against historical mean.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 8: GLOSSARY & COMMON TRAPS -->
+    <section id="glossary">
+      <h2>8. Reading the Numbers &amp; Avoiding Common Traps</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4><code>TS Raw</code> vs <code>TS incl. buffer</code></h4>
+          <p>In <code>/why</code>, <code>TS Raw</code> is the pre-buffer directional weight so that <code>TS Raw + XS = Unbuffered Sum</code> exactly. In <code>ticker_history</code> (and <code>TS incl. buffer</code>), the outer buffer residual is attributed to TS so that XS remains strictly dollar-neutral (<code>sum = 0</code>) while <code>TS + XS = Final Target</code>.</p>
+        </div>
+        <div class="card">
+          <h4>Why Sleeve Returns Don't Sum Linearly</h4>
+          <p>Daily TS and XS gross returns sum exactly to daily primary gross return (<code>sleeve_ts_return + sleeve_xs_return = gross_return</code>). Over multi-month windows, however, separately compounded TS and XS curves will not add up to the compounded Netted Total because of compounding cross-terms plus fees, slippage, and funding.</p>
+        </div>
+        <div class="card">
+          <h4><code>00:00–01:05 UTC</code> Pending Window</h4>
+          <p>After daily close (<code>00:00 UTC</code>) and before the <code>01:00 UTC</code> execution open settles (<code>~01:05 UTC</code>), <code>incomplete_final_open</code> is <code>true</code>: target weights are already usable with provisional close proxies, while the final day's realized return stays <code>n/a</code> until the post-<code>01:05 UTC</code> refresh completes.</p>
+        </div>
+        <div class="card">
+          <h4>Disjoint Research vs Full Aggregate</h4>
+          <p><code>Design (2022–2024)</code>, <code>OOS Confirmation (2025)</code>, <code>OOS Holdout (2026)</code>, and <code>Forward Live</code> are strictly non-overlapping samples. <code>Full (2022–present)</code> spans the entire history and is clearly separated as an aggregate so validation evidence is never double-counted.</p>
+        </div>
+        <div class="card">
+          <h4>Individual Ticker <code>SR</code> Is Display-Only</h4>
+          <p>Standalone breakout Sharpe tells you how cleanly a coin responded to <code>20–320d</code> breakout rules in isolation (requiring ≥30 valid returns). It is strictly diagnostic and never filters or weights positions in <code>/portfolio</code> or <code>/rebalance</code>.</p>
+        </div>
+        <div class="card">
+          <h4>Negative Risk Contribution %</h4>
+          <p>In <code>/attribution</code> and <code>/risk</code>, a coin's variance risk share can be negative when its position acts as a hedge against the rest of the portfolio's dominant factor exposure (reducing overall portfolio variance).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 9: CONFIG, SECURITY & OPERATIONS -->
+    <section id="config">
+      <h2>9. Configuration, Access Control &amp; Daily Operations</h2>
+      <p>
+        Every Strategy A risk parameter is configurable in <code>.env</code> without touching code. Changing engine, execution basis, volatility target, gross cap, or final buffer automatically rotates the deterministic <code>config_id</code> and starts a clean forward-tracking record.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Environment Variable</th>
+              <th>Default</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>MOMO_ENGINE</code></td><td><code>carver_v4_bo_two_cont_ex_fast5</code></td><td>Locked Strategy A two-sleeve continuous breakout engine (20–320d).</td></tr>
+            <tr><td><code>MOMO_TARGET_VOL</code></td><td><code>0.25</code></td><td>Annualized portfolio volatility target (25%). Change anytime &amp; rebuild snapshot.</td></tr>
+            <tr><td><code>MOMO_GROSS_CAP</code></td><td><code>3.0</code></td><td>Hard leverage ceiling on sum of <code>|longs| + |shorts|</code> (3.0×).</td></tr>
+            <tr><td><code>MOMO_FINAL_BUFFER_FRAC</code></td><td><code>0.10</code></td><td>Outer 10% no-trade buffer half-width around average position size.</td></tr>
+            <tr><td><code>MOMO_PORTFOLIO_VALUE</code></td><td><code>100000</code></td><td>Model USD sizing capital base for notional &amp; quantity outputs.</td></tr>
+            <tr><td><code>MOMO_EXECUTION_BASIS</code></td><td><code>0100utc</code></td><td>Primary execution timing (<code>0100utc</code> or <code>0000utc</code>) with timestamp-exact shifted funding.</td></tr>
+            <tr><td><code>MOMO_PAIRS_TARGET_VOL</code></td><td><code>0.10</code></td><td>Separate volatility target for the 5 isolated BTC crosses sidecar.</td></tr>
+            <tr><td><code>MOMO_CONFIG_FROZEN_AT</code></td><td><em>auto</em></td><td>Optional ISO date (<code>YYYY-MM-DD</code>) pinning forward-live start; auto-persisted in <code>forward_tracking.json</code>.</td></tr>
+            <tr><td><code>MOMO_TELEGRAM_ALLOWED_USER_IDS</code></td><td><em>unset</em></td><td><strong>Recommended:</strong> Comma-separated Telegram numeric user IDs to strictly lock down all commands &amp; callbacks.</td></tr>
+            <tr><td><code>MOMO_TELEGRAM_ALLOWED_CHAT_IDS</code></td><td><em>unset</em></td><td>Optional comma-separated Telegram chat IDs allowlist. Without allowlists, Binance account commands still reject non-private chats.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Running &amp; Refreshing Locally</h4>
+          <pre><code># Start single-instance bot (guarded by mom_break_bot.lock)
+python -u mom_break_bot.py
+
+# Daily market input refresh + atomic snapshot rebuild
+python scripts/refresh_xsec20_snapshot.py
+
+# Monthly universe refresh (explicit opt-in)
+python scripts/refresh_xsec20_snapshot.py --refresh-universe
+
+# Combined daily refresh + verified Render dashboard publish
+python scripts/refresh_and_publish_dashboard.py \
+  --base-url https://acausal-cross-asset-dashboard.onrender.com \
+  --env-file "../../upd_dash_board/.env"</code></pre>
+        </div>
+        <div class="card">
+          <h4>Built-In Operational Safeguards</h4>
+          <p>• <strong>Single-instance lock:</strong> <code>mom_break_bot.py</code> holds an OS-level lock (<code>data_store/mom_break_bot.lock</code>) so duplicate polling daemons cannot collide on the same Telegram token.</p>
+          <p>• <strong>Atomic snapshot writes:</strong> Snapshot parquets, diagnostics, and <code>manifest.json</code> stage into a temporary directory and replace atomically under a cross-process lock — never leaving mixed generations.</p>
+          <p>• <strong>Private-chat account guard:</strong> <code>/portfolio_momo</code> and <code>/portfolio_breakout</code> refuse group/channel requests when no allowlist is set; setting <code>MOMO_TELEGRAM_ALLOWED_USER_IDS</code> enforces full user-ID lockdown across every command and callback.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 10: 49-COMMAND MATRIX -->
+    <section id="cheatsheet">
+      <h2>10. Complete 49-Command Cheat Sheet</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Command(s)</th>
+              <th>Arguments</th>
+              <th>One-Line Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/today</code></td><td>—</td><td>Daily executive briefing + 8 quick-action buttons</td></tr>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/health</code></td><td>—</td><td>Freshness, cutoff, <code>01:00 UTC</code> coverage &amp; settlement status</td></tr>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/execution</code></td><td>—</td><td>Read-only <code>01:00 UTC</code> benchmark vs overnight drift &amp; slippage by ADV tier</td></tr>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/help</code>, <code>/manual</code></td><td>—</td><td>5-section in-chat guide + navigation keyboard</td></tr>
+            <tr><td><span class="badge b-gold">Explain</span></td><td><code>/why</code></td><td><code>&lt;TICKER&gt; [full]</code></td><td>TS + XS → Unbuffered → Buffer → Final Target bridge + chart</td></tr>
+            <tr><td><span class="badge b-gold">Explain</span></td><td><code>/speeds</code></td><td><code>&lt;TICKER&gt; [lb]</code> or <code>perf [lb]</code></td><td>5 breakout speeds, FDM &amp; flips, or universe horizon Sharpe/ΔSR</td></tr>
+            <tr><td><span class="badge b-gold">Explain</span></td><td><code>/eligibility</code>, <code>/elig</code></td><td><code>[&lt;TICKER&gt;]</code></td><td>Quarterly 0.13 SR cost gate &amp; maturity check (ticker or universe)</td></tr>
+            <tr><td><span class="badge b-gold">Explain</span></td><td><code>/conflicts</code></td><td><code>[N]</code></td><td>Opposing TS vs XS sleeves &amp; target reversals + quadrant scatter</td></tr>
+            <tr><td><span class="badge b-gold">Explain</span></td><td><code>/replay</code></td><td><code>&lt;TICKER&gt; [YYYY-MM-DD]</code></td><td>Point-in-time decision reconstruction + next open return + chart</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/bc</code>, <code>/mc</code>, <code>/chart_breakout</code></td><td><code>&lt;TICKER&gt; [lb] [legacy]</code></td><td>Standalone SR summary + 4 dark-theme ticker analytics charts</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_sig_str</code>, <code>/breakout_sig_str</code></td><td><code>[N] [lb] [legacy]</code></td><td>Positive &amp; negative XS leaders/laggards ranked by relative strength</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_sig_sr</code>, <code>/breakout_sig_sr</code></td><td><code>[N] [lb] [legacy]</code></td><td>Positive &amp; negative TS trends ranked by standalone breakout Sharpe</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_str_100</code>, <code>/breakout_str_100</code></td><td><code>[N] [lb] [legacy]</code></td><td>Broad-universe relative-strength ranking (Strategy A unified)</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_sr_100</code>, <code>/breakout_sr_100</code></td><td><code>[N] [lb] [legacy]</code></td><td>Broad-universe standalone Sharpe ranking (Strategy A unified)</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_l1</code>, <code>/breakout_l1</code></td><td><code>[N] [lb] [legacy]</code></td><td>Layer 1 sector relative strength &amp; ticker SR</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_eth_beta</code>, <code>/breakout_eth_beta</code></td><td><code>[N] [lb] [legacy]</code></td><td>Ethereum ecosystem / L2 sector relative strength &amp; ticker SR</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_sol_beta</code>, <code>/breakout_sol_beta</code></td><td><code>[N] [lb] [legacy]</code></td><td>Solana ecosystem sector relative strength &amp; ticker SR</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/mom_meme</code>, <code>/breakout_meme</code></td><td><code>[N] [lb] [legacy]</code></td><td>Meme sector relative strength &amp; ticker SR</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/changes</code></td><td><code>[N] [lb]</code></td><td>Largest target shifts with estimated driver + delta bar chart</td></tr>
+            <tr><td><span class="badge b-blue">Signals</span></td><td><code>/distribution</code></td><td><code>[lb]</code></td><td>Cross-sectional forecast paths, P25/P75/Mean &amp; breadth chart</td></tr>
+            <tr><td><span class="badge b-green">Portfolio</span></td><td><code>/portfolio</code></td><td><code>[share|usd] [lb]</code></td><td>Complete rounded long/short target book + composition chart</td></tr>
+            <tr><td><span class="badge b-green">Portfolio</span></td><td><code>/rebalance</code></td><td>—</td><td>Model held → buffered target blotter, turnover, cost &amp; buffer skips</td></tr>
+            <tr><td><span class="badge b-green">Portfolio</span></td><td><code>/portfolio_momo</code>, <code>/portfolio_breakout</code></td><td><code>[legacy]</code></td><td>Live Binance futures positions vs Strategy A weight gap &amp; alignment</td></tr>
+            <tr><td><span class="badge b-green">Portfolio</span></td><td><code>/risk</code></td><td><code>[share|usd] [lb]</code></td><td>Ex-ante vs realized vol, 60d BTC beta, sector &amp; risk contributors + chart</td></tr>
+            <tr><td><span class="badge b-green">Portfolio</span></td><td><code>/diversification</code>, <code>/div</code></td><td><code>[lb]</code></td><td>Sleeve diversification benefit, <code>N_eff</code> bets &amp; risk shares + chart</td></tr>
+            <tr><td><span class="badge b-purple">Perf</span></td><td><code>/sleeves</code></td><td><code>[lb]</code></td><td>TS, XS, Netted Total &amp; Pairs exposure, Sharpe, DD &amp; correlation + chart</td></tr>
+            <tr><td><span class="badge b-purple">Perf</span></td><td><code>/pairs</code>, <code>/breakout_pairs</code></td><td><code>[legacy]</code></td><td>5 isolated BTC crosses, Strategy 28 hedges, effectiveness &amp; chart</td></tr>
+            <tr><td><span class="badge b-purple">Perf</span></td><td><code>/attribution</code>, <code>/attr</code></td><td><code>[mode|TICKER] [lb] [N]</code></td><td>Realized portfolio P&amp;L, cost, funding &amp; drawdown attribution + chart</td></tr>
+            <tr><td><span class="badge b-purple">Perf</span></td><td><code>/performance</code></td><td><code>[lb] [ASSET]</code></td><td>Net returns &amp; drawdown with optional <code>01:00 UTC</code> asset benchmark + charts</td></tr>
+            <tr><td><span class="badge b-gold">Research</span></td><td><code>/regime</code></td><td><code>[lb]</code></td><td>Observational 5-dim regime monitor &amp; historical sleeve buckets + 2 charts</td></tr>
+            <tr><td><span class="badge b-gold">Research</span></td><td><code>/model</code></td><td>—</td><td>Plain-English spec, active settings &amp; disjoint research period Sharpes</td></tr>
+            <tr><td><span class="badge b-gold">Research</span></td><td><code>/forward</code></td><td>—</td><td>Post-freeze live out-of-sample model tracker + equity chart (≥2d)</td></tr>
+            <tr><td><span class="badge b-gold">Research</span></td><td><code>/learn</code></td><td><code>[topic]</code></td><td>Interactive methodology lessons anchored with live snapshot examples</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div>Strategy A · <code>carver_v4_bo_two_cont_ex_fast5</code> · Config <code>0e6f40858ae684e9e218</code> · Read-Only Telegram Documentation</div>
+      <div>Repository: <code>momo_bot_local</code> · Companion Markdown: <a href="telegram_bot_manual.md">docs/telegram_bot_manual.md</a></div>
+    </footer>
+  </main>
+</div>
+
+<script>
+  (function () {
+    const root = document.documentElement;
+    const themeBtn = document.getElementById("themeToggle");
+    themeBtn.addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      themeBtn.textContent = next === "dark" ? "Light" : "Dark";
+    });
+
+    const searchInput = document.getElementById("cmdSearch");
+    const pills = Array.from(document.querySelectorAll(".pill-btn"));
+    const cards = Array.from(document.querySelectorAll(".cmd-card"));
+    const countEl = document.getElementById("matchCount");
+    let activeCat = "all";
+
+    function applyFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const catOk = activeCat === "all" || card.dataset.cat === activeCat;
+        const hay = (card.dataset.keywords + " " + card.textContent).toLowerCase();
+        const textOk = !q || q.split(/\s+/).every((term) => hay.includes(term));
+        const visible = catOk && textOk;
+        card.classList.toggle("hidden", !visible);
+        if (visible) shown += 1;
+      }
+      countEl.textContent = `Showing ${shown} of ${cards.length} command groups (49 registered commands)`;
+    }
+
+    searchInput.addEventListener("input", applyFilters);
+    pills.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pills.forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        applyFilters();
+      });
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.dataset.copy || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          const orig = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = orig; }, 1200);
+        } catch {
+          btn.textContent = text;
+        }
+      });
+    });
+  })();
+</script>
+</body>
+</html>

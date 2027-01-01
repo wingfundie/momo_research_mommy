@@ -239,7 +239,16 @@ def test_runtime_snapshot_prefix(tmp_path, market, write_inputs, date):
         return XSec20Service(root=root).build_snapshot()
 
     first = snapshot(tmp_path / "control", market)
-    second = snapshot(tmp_path / "changed", perturb(market, cutoff))
+    # The final buffer drifts to the execution open following the signal.
+    # Preserve that print, but perturb every subsequent open and future close.
+    changed = perturb(market, cutoff)
+    for original, panel in zip(market[:2], changed[:2]):
+        factor = (panel / original).clip(.94, 1.06)
+        panel[:] = original * factor
+    next_open = cutoff + pd.Timedelta(days=1)
+    changed[1].loc[next_open] = market[1].loc[next_open]
+    second = snapshot(tmp_path / "changed", changed)
+    assert not first.latest.target_weight.equals(second.latest.target_weight)
     delayed = ["contribution", "standalone_return"]
     # standalone_sr is a full-sample reporting statistic broadcast to history.
     for snap in (first, second):
@@ -247,6 +256,14 @@ def test_runtime_snapshot_prefix(tmp_path, market, write_inputs, date):
     cols = first.ticker_history.columns.difference(delayed + ["standalone_sr"])
     exact(first.ticker_history[cols], second.ticker_history[cols], cutoff)
     exact(first.ticker_history[delayed], second.ticker_history[delayed], cutoff - pd.Timedelta(days=1))
-    realized = ["gross_return", "net_return", "nav", "drawdown", "realized_volatility_60d"]
+    realized = ["gross_return", "net_return", "nav", "drawdown", "realized_volatility_60d",
+                "sleeve_ts_return", "sleeve_xs_return"]
     exact(first.portfolio.drop(columns=realized), second.portfolio.drop(columns=realized), cutoff)
     exact(first.portfolio.shift(), second.portfolio.shift(), cutoff)
+
+
+def test_runtime_rejects_nonpositive_equity(tmp_path, market, write_inputs):
+    shocked = perturb(market, pd.Timestamp("2023-12-31"))
+    write_inputs(tmp_path, *shocked)
+    with pytest.raises(ValueError, match="Nonpositive equity"):
+        XSec20Service(root=tmp_path).build_snapshot()
