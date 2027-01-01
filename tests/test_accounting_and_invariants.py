@@ -154,19 +154,28 @@ def test_c3_frozen_parameters_still_refresh_cost_eligibility(market, measured):
     close = market[0][["BTCUSDT", "ETHUSDT"]].copy()
     close.loc[:"2022-12-31", "ETHUSDT"] = np.nan
     maker = pd.Series(.0002, index=close.columns)
-    eligible, records = breakout.eligibility_path(close, maker, 3*maker, taker_share=.25,
-                                                  slippage_bps=4, risk_window=60, schedule="frozen",
-                                                  turnover=measured)
+    def path(basis):
+        return breakout.eligibility_path(close, maker, 3*maker, taker_share=.25,
+                                         slippage_bps=4, risk_window=60, schedule="frozen",
+                                         turnover=measured, turnover_basis=basis)
+
+    with pytest.raises(ValueError, match="turnover_basis"):
+        path("unknown")
     activation = close.index.get_loc("2023-04-02")
-    assert not eligible[:activation, 1].any() and eligible[activation, 1].any()
     vol = close.ETHUSDT.loc[:"2023-03-31"].pct_change(fill_method=None).tail(60).std()*np.sqrt(365)
-    rows = [r for r in records if r["symbol"] == "ETHUSDT" and r["activation_timestamp"] == close.index[activation]]
-    assert len(rows) == 5
-    for i, row in enumerate(rows):
-        turnover = measured[i] if measured else [74.7, 35.1, 17.4, 8.7, 4.2][i]*365/256
-        assert row["cost_per_trade_sr"] == pytest.approx(2*.0007/vol)
-        assert row["expected_turnover"] == pytest.approx(turnover)
-        assert eligible[activation, 1, i] == (turnover <= .15*vol/.0014)
+    costs = []
+    for basis, sides in [("one_way", 1), ("round_trip", 2)]:
+        eligible, records = path(basis)
+        assert not eligible[:activation, 1].any() and eligible[activation, 1].any()
+        rows = [r for r in records if r["symbol"] == "ETHUSDT" and r["activation_timestamp"] == close.index[activation]]
+        assert len(rows) == 5
+        costs.append(np.array([r["cost_per_trade_sr"] for r in rows]))
+        for i, row in enumerate(rows):
+            turnover = measured[i] if measured else [74.7, 35.1, 17.4, 8.7, 4.2][i]*365/256
+            assert row["cost_per_trade_sr"] == pytest.approx(sides*.0007/vol)
+            assert row["expected_turnover"] == pytest.approx(turnover)
+            assert eligible[activation, 1, i] == (turnover <= .15*vol/(sides*.0007))
+    np.testing.assert_array_equal(costs[1], 2*costs[0])
 
 
 def test_legacy_signal_size_and_annual_sharpe():

@@ -1,64 +1,57 @@
-## momo_bot_local
+# momo_bot_local
 
-Telegram bot + strategy code for momentum/breakout style signals.
+The Telegram bot runs **Strategy A, Two-Sleeve Continuous Breakout (20–320d)**. The directional time-series sleeve (TS) and continuous demeaned cross-sectional sleeve (XS) combine into one buffered target. All commands are analytical and read-only. The bot never places orders.
 
 ### Setup
 
-1) Create a virtualenv and install deps:
+Create a virtual environment and install dependencies. On Windows PowerShell use
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-2) Create a `.env` file (see `.env.example`) and set:
-- `TELEGRAM_BOT_TOKEN`
-- `BINANCE_API_KEY`
-- `BINANCE_API_SECRET`
+Use `.env.example` to configure `.env`. Set `TELEGRAM_BOT_TOKEN` and configure `BINANCE_API_KEY` and `BINANCE_API_SECRET` for account access. Keep credentials out of version control.
 
-3) Data files
-- Momentum reads from `./data_store/tickers_price_data_4h.pkl` and params from `./data_store/optimized_crypto_weights_carver.pkl` by default.
-- Breakout is optional and only enabled if both files exist:
-  - `MOMO_BREAKOUT_PRICE_DATA_PATH` (defaults to `./data_store/crypto_tickers_1d.pkl`)
-  - `MOMO_BREAKOUT_PARAMS_PATH` (defaults to `./data_store/optimized_breakout_params.pkl`)
+| Setting | Default | Meaning |
+|---|---|---|
+| `MOMO_ENGINE` | `carver_v4_bo_two_cont_ex_fast5` | Breakout horizons of 20, 40, 80, 160 and 320 days |
+| `MOMO_EXECUTION_BASIS` | `0100utc` | Next 01:00 UTC open |
+| `MOMO_TARGET_VOL` | `0.25` | 25% annual volatility target |
+| `MOMO_GROSS_CAP` | `3.0` | 3.0× gross cap on primary holdings |
+| `MOMO_FINAL_BUFFER_FRAC` | `0.10` | 10% final trade buffer |
+| `MOMO_PORTFOLIO_VALUE` | `100000` | USD sizing base |
+| `MOMO_PAIRS_TARGET_VOL` | `0.10` | Separate pairs volatility target |
+| `MOMO_TELEMETRY_DB_PATH` | `data_store/execution_telemetry.sqlite` | Local execution observations |
 
-You can override paths via env vars in `.env`.
+The default configuration ID is `0e6f40858ae684e9e218`. Changing the engine, execution basis, volatility target, gross cap or final buffer changes the configuration ID. Rebuild the runtime after changing settings and check `/model` and `/health`.
 
-### Run
+### Run and use the bot
 
-```bash
-python3 mom_break_bot.py
-```
+With market inputs and a current snapshot in place, start the bot with `python mom_break_bot.py`. Commands work with or without a slash in private chat. Start with `/today` for a daily briefing and navigation. Try `/why ETH full`, then use the ticker buttons to explore forecasts, eligibility, performance, contribution, risk, replay and charts. Lookbacks accept days, weeks, 30-day months, 365-day years and `all`.
 
-### Corrected XSec20 momentum commands
+- `/speeds ETH` shows the five forecasts. `/speeds perf 1y` compares horizon returns and leave-one-out Sharpe. `/eligibility` (`/elig`) checks rule gates. `/conflicts` highlights opposing signals. `/replay ETH` selects a flip or major change, or accepts a date.
+- `/attribution` (`/attr`) switches between ticker, sector, strategy and drawdown views. Try `/attr ETH 6m` for one coin. `/diversification` (`/div`) reports effective bets. `/regime` is observational. `/learn` explains the methodology with current examples.
+- `/forward` tracks settled post-freeze model results. `/model` separates Design 2022–2024, OOS Confirmation 2025, OOS Holdout 2026 and Forward Live. Research ends at the freeze. Full 2022–present is labeled separately as an aggregate.
+- `/mom_sig_str` and `/breakout_sig_str` rank XS strength. `/mom_sig_sr` and `/breakout_sig_sr` rank by standalone breakout Sharpe. Both families support the suffixes `l1`, `eth_beta`, `sol_beta`, `meme`, `sr_100` and `str_100`.
+- `/mc`, `/bc` and `/chart_breakout` show individual ticker SR and charts. SR is diagnostic only and never sets weights.
+- `/portfolio` displays netted targets and sleeve exposure. `/rebalance` compares held model weights with buffered targets. `/portfolio_momo` and `/portfolio_breakout` compare live Binance positions with TS, XS and the net target.
+- `/sleeves` reports TS and XS gross performance, netted total and the separate pairs sidecar. `/pairs` and `/breakout_pairs` show five hindsight-selected BTC crosses with high ZEC concentration. The pairs book stays out of primary sizing and trades.
+- `/execution` reads SQLite without migration. It separates overnight drift (00:00 → 01:00 UTC), 01:00 UTC benchmark-to-submit drift and benchmark-to-fill shortfall from legacy midnight-based metrics by ADV tier.
+- `/performance`, `/risk`, `/distribution` and `/changes` provide historical analytics. `/model` and `/health` report settings and freshness. Use `/manual`, `/help`, the [interactive HTML bot documentation](docs/strategy_a_bot_documentation.html), or the [Markdown command manual](docs/telegram_bot_manual.md).
 
-Momentum commands use the pinned `xsm_ic20_dollar_neutral_vol60` model by default.
-Append `legacy` to use the original per-ticker parameter engine, for example
-`/mom_sig_str legacy` or `/mc SOL legacy`.
+All breakout commands register even without legacy files. Add `legacy` to a signal, account, pair or ticker command to request the previous engine. It needs the corresponding price and parameter files or a supported parameter bundle. Legacy pairs also need `MOMO_BREAKOUT_PAIRS_PARAMS_PATH`. Missing files produce a notice and a Strategy A response.
 
-- `/mom_sig_str [N]` and `/mom_sig_sr [N]`: relative-strength and standalone-Sharpe rankings.
-- `/portfolio [share|usd]`, `/rebalance`, `/risk [share|usd]`: the read-only $100k model portfolio.
-- `/performance [30d|90d|1y|all] [asset]`: model performance, optionally against any Binance USDT asset.
-- `/distribution [30d|90d|180d|1y|all]`: ticker paths, 25th/75th percentiles, mean signal and breadth.
-- `/model`, `/changes [N]`, `/health`: model lineage, daily changes, and data freshness.
-- `/portfolio_momo`: assess current Binance positions against momentum and XSec signals; it never drives model sizing.
+### Refresh and publish
 
-Every registered bot command also accepts slash-free private-chat input. For example,
-`portfolio usd`, `mc SOL`, `performance 1y BTC`, and `mom_sig_str 10` behave exactly like
-their `/portfolio usd`, `/mc SOL`, `/performance 1y BTC`, and `/mom_sig_str 10` forms.
-
-Historical commands accept flexible lookbacks such as `45d`, `12w`, `6m`, `2y`, and `all`.
-Use `manual` or `help` in Telegram, or read [the complete command manual](docs/telegram_bot_manual.md).
-
-All generated charts share the dark composition-card theme used by the Telegram analytics views.
-
-Refresh completed daily candles, opens, funding and the immutable runtime snapshot before the
-bot's reporting window:
+Refresh completed candles, quote volume, funding and execution opens, then rebuild the schema 3 runtime in `data_store/xsec20_runtime` with
 
 ```bash
 python scripts/refresh_xsec20_snapshot.py
 ```
+
+The existing runtime and script names are retained for compatibility. The refresh uses historical 01:00 UTC seed prices and new hourly observations. Check `health` for exact open coverage and daily fallback counts. Targets can be available before the next open settles. While `incomplete_final_open` is true, the last net and gross returns are unavailable. Run the combined refresh and publish job again after 01:05 UTC to replace a pending snapshot once the open is available.
 
 Run `python scripts/refresh_xsec20_snapshot.py --refresh-universe` separately for monthly maintenance.
 Daily refresh keeps the current universe pinned. The combined runner prints a warning when
@@ -87,7 +80,7 @@ python scripts/publish_dashboard_snapshot.py \
 ```
 
 The publisher requires the pinned configuration and the latest complete daily UTC candle.
-It validates portfolio and ticker consistency and rejects refresh failures before uploading.
+It checks cutoff coverage against the declared universe and standalone symbols. Delisted symbols can remain in ticker history. It validates portfolio and ticker consistency and rejects refresh failures before uploading. The optional isolated pairs table travels separately in the bundle.
 It checks destination free space against missing upload bytes plus 256 MiB of headroom.
 `REFRESH_MIN_FREE_BYTES` or `--headroom-bytes` sets this reserve.
 Zero free bytes fail before any upload. Storage remediation and deletion require separate approval.
@@ -161,9 +154,9 @@ manifests and a dedicated dashboard. See [docs/crypto_momentum_research.md](docs
 ### Tests
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
 ### Notes
 - Do **not** commit `.env` (it contains secrets); `.gitignore` excludes it.
-- The bot writes chart images to `./charts/` and `./momo_charts/` at runtime.
+- Strategy A uses 34-column mobile tables, paginated cards, cached snapshot analytics and a six-hour exchange rules cache. Matplotlib Agg renders charts directly into a bounded in-memory PNG cache. Legacy commands may write to `./charts/` and `./momo_charts/`.

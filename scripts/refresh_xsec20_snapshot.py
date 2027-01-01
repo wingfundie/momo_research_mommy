@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import subprocess
 import sys
 import time
@@ -11,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from binance.exceptions import BinanceAPIException, BinanceRequestException
+from requests.exceptions import RequestException
 from urllib3.exceptions import InsecureRequestWarning
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,16 +22,72 @@ if str(ROOT) not in sys.path:
 
 from momo_bot.binance_data import get_fresh_lookback_df
 from momo_bot.candles import expected_last_complete_open_time
+from momo_bot.data_store import _read_pickle_compat
+from momo_bot.research.carver_v4 import PAIR_SYMBOLS
 from momo_bot.exchange import get_binance_client
 from momo_bot.research.funding import paginate_funding_history
 from momo_bot.xsec20 import CONFIG_ID, XSec20Service
 
 
 INPUTS = ROOT / "data_store/crypto_momentum_research/inputs"
-PRICE_PATH = ROOT / "data_store/crypto_research_prices_1d.pkl"
+PRICE_PATH = INPUTS / "crypto_research_prices_1d.pkl"
+LEGACY_PRICE_PATH = ROOT / "data_store" / PRICE_PATH.name
 OPEN_PATH = INPUTS / "portfolio_open_prices.parquet"
 FUNDING_PATH = INPUTS / "funding_events.parquet"
 warnings.simplefilter("ignore", InsecureRequestWarning)
+
+
+def _retry(fetch, *args, **kwargs):
+    for attempt in range(4):
+        try:
+            return fetch(*args, **kwargs)
+        except (RequestException, BinanceRequestException, BinanceAPIException) as exc:
+            if isinstance(exc, BinanceAPIException) and (
+                exc.status_code < 500 and exc.status_code not in (408, 429)
+                and exc.code not in (-1000, -1001, -1006, -1007, -1008)
+            ):
+                raise
+            if attempt == 3:
+                raise
+            time.sleep(2**attempt + random.uniform(0, .25))
+
+
+def _execution_opens(client, path, symbols, prices, required, now, failed):
+    seed = INPUTS.parent / "carver_v4/exec_0100utc/pit_exec_0100utc_open.parquet"
+    source = path if path.exists() else seed
+    frame = _normalise_index(pd.read_parquet(source)) if source.exists() else pd.DataFrame()
+    today = now.tz_convert("UTC").tz_localize(None).normalize()
+    last = min(required + pd.Timedelta(days=1),
+               today if now >= today.tz_localize("UTC") + pd.Timedelta(minutes=61)
+               else today - pd.Timedelta(days=1))
+    # Older clients without a kline endpoint can still use the seeded panel.
+    if not hasattr(client, "futures_klines"):
+        return frame
+    additions = {}
+    for symbol in symbols:
+        previous = frame[symbol].last_valid_index() if symbol in frame else None
+        first = previous + pd.Timedelta(days=1) if previous is not None else prices[symbol].first_valid_index()
+        if first is None or first > last:
+            continue
+        try:
+            bars = _retry(get_fresh_lookback_df, symbol, first + pd.Timedelta(hours=1),
+                          freq="1h", client=client)
+            if bars.empty:
+                failed[f"exec_0100utc:{symbol}"] = f"Binance returned no 1h klines from {first.date()}"
+                continue
+            bars = _normalise_index(bars)
+            opening = bars.loc[bars.index.hour == 1, "Open"].astype(float)
+            opening.index = opening.index.normalize()
+            series = opening.where(opening.gt(0) & np.isfinite(opening)).loc[first:last]
+            if series.empty:
+                failed[f"exec_0100utc:{symbol}"] = f"No 01:00 UTC opening bar found through {last.date()}"
+                continue
+            additions[symbol] = series
+        except Exception as exc:
+            failed[f"exec_0100utc:{symbol}"] = str(exc)
+    if additions:
+        frame = frame.combine_first(pd.DataFrame(additions))
+    return frame.sort_index()
 
 
 def _atomic_pickle(frame: pd.DataFrame, destination: Path) -> None:
@@ -126,6 +185,7 @@ def validate_refreshed_snapshot(snapshot, required: pd.Timestamp) -> None:
     if snapshot.manifest.get("config_id") != CONFIG_ID:
         raise RuntimeError(f"Unexpected XSec20 configuration: {snapshot.manifest.get('config_id')}")
     cutoff = pd.to_datetime(snapshot.manifest["data_cutoff"], utc=True).tz_localize(None)
+    required = pd.to_datetime(required, utc=True).tz_localize(None)
     if cutoff != required:
         raise RuntimeError(f"XSec20 rebuild cutoff {cutoff} does not equal required candle {required}")
 
@@ -133,22 +193,41 @@ def validate_refreshed_snapshot(snapshot, required: pd.Timestamp) -> None:
 def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: bool) -> dict:
     required = expected_last_complete_open_time("1d")
     members = _members()
-    staging = {path: path.with_name(path.name + ".staging") for path in (PRICE_PATH, OPEN_PATH, FUNDING_PATH)}
+    quote_path = INPUTS / "portfolio_quote_volume.parquet"
+    exec_path = INPUTS / "portfolio_exec_0100utc.parquet"
+    staging = {path: path.with_name(path.name + ".staging")
+               for path in (PRICE_PATH, OPEN_PATH, FUNDING_PATH, quote_path, exec_path)}
 
     def source(path):
+        live = LEGACY_PRICE_PATH if path == PRICE_PATH and not path.exists() and LEGACY_PRICE_PATH.exists() else path
         partial = staging[path]
-        return partial if partial.exists() and partial.stat().st_mtime_ns >= path.stat().st_mtime_ns else path
+        if partial.exists() and (not live.exists() or partial.stat().st_mtime_ns >= live.stat().st_mtime_ns):
+            return partial
+        return live
 
-    prices = _normalise_index(pd.read_pickle(source(PRICE_PATH)))
+    prices = _normalise_index(_read_pickle_compat(source(PRICE_PATH)))
     opens = _normalise_index(pd.read_parquet(source(OPEN_PATH)))
-    symbols = sorted(set(prices.columns) | set(members)) if full_price_universe else members
+    # Keep the incomplete candle out of the daily panels. Its opening print
+    # is already observable and needed for the inner TS drift at T+1.
+    report_path = INPUTS / "refresh_coverage.json"
+    next_day = required + pd.Timedelta(days=1)
+    midnight = {}
+    if report_path.exists():
+        previous = json.loads(report_path.read_text(encoding="utf-8"))
+        if previous.get("required_candle") == required.isoformat():
+            midnight = previous.get("next_midnight_opens", {})
+    quote_source = source(quote_path)
+    volumes = (_normalise_index(pd.read_parquet(quote_source))
+               if quote_source.exists() else pd.DataFrame(index=prices.index))
     client = get_binance_client()
     failed: dict[str, str] = {}
-    exchange = {row["symbol"]: row for row in client.futures_exchange_info()["symbols"]}
+    exchange = {row["symbol"]: row for row in _retry(client.futures_exchange_info)["symbols"]}
+    members = sorted(set(members) | {s for s in PAIR_SYMBOLS if s in exchange})
+    symbols = sorted(set(prices.columns) | set(members)) if full_price_universe else members
     get_funding_info = getattr(client, "futures_v1_get_funding_info", None)
     funding_info = (
-        get_funding_info() if get_funding_info is not None
-        else client._request_futures_api("get", "fundingInfo")
+        _retry(get_funding_info) if get_funding_info is not None
+        else _retry(client._request_futures_api, "get", "fundingInfo")
     )
     funding_intervals = {
         row["symbol"]: int(row["fundingIntervalHours"])
@@ -171,22 +250,35 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
         close_start = _coverage_start(prices, symbol, required)
         open_start = _coverage_start(opens, symbol, required, prices) if symbol in members else None
         starts = [value for value in (close_start, open_start) if value is not None]
+        # Bootstrap the causal ADV window even if closes are already current.
+        if symbol in members and symbol not in volumes:
+            starts.append(required - pd.Timedelta(days=29))
         if not starts:
             continue
         start = min(starts)
         try:
-            klines = get_fresh_lookback_df(symbol, start, freq="1d", client=client)
+            klines = _retry(get_fresh_lookback_df, symbol, start, freq="1d", client=client)
             if klines.empty:
                 raise ValueError("Binance returned no daily klines")
-            klines = _normalise_index(klines).loc[:required]
+            klines = _normalise_index(klines)
+            if symbol in members and next_day in klines.index:
+                price = float(klines.at[next_day, "Open"])
+                if np.isfinite(price) and price > 0:
+                    midnight[symbol] = price
+            klines = klines.loc[:required]
             prices = prices.reindex(prices.index.union(klines.index))
             opens = opens.reindex(opens.index.union(klines.index))
+            volumes = volumes.reindex(volumes.index.union(klines.index))
+            if symbol not in volumes:
+                volumes[symbol] = np.nan
+            if "Quote asset volume" in klines:
+                volumes.loc[klines.index, symbol] = klines["Quote asset volume"].astype(float)
             if symbol not in prices:
-                prices[symbol] = pd.NA
+                prices[symbol] = np.nan
             prices.loc[klines.index, symbol] = klines["Close"].astype(float)
             if symbol in members:
                 if symbol not in opens:
-                    opens[symbol] = pd.NA
+                    opens[symbol] = np.nan
                 opens.loc[klines.index, symbol] = klines["Open"].astype(float)
         except Exception as exc:
             failed[symbol] = str(exc)
@@ -198,12 +290,27 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
     opens = opens.apply(pd.to_numeric, errors="coerce").sort_index()
     missing_close = [symbol for symbol in required_symbols if _coverage_start(prices, symbol, required) is not None]
     missing_open = [symbol for symbol in members if _coverage_start(opens, symbol, required, prices) is not None]
+    now = pd.Timestamp.now(tz="UTC")
+    exec_members = [s for s in members if s in required_symbols and s in prices]
+    execution = _execution_opens(client, source(exec_path), exec_members,
+                                 prices, required, now, failed)
+    settled_after_0105 = now >= next_day.tz_localize("UTC") + pd.Timedelta(hours=1, minutes=5)
+    exec_required_date = next_day if settled_after_0105 else required
+    missing_exec: list[str] = []
+    if hasattr(client, "futures_klines"):
+        for symbol in exec_members:
+            val = (
+                execution.at[exec_required_date, symbol]
+                if symbol in execution.columns and exec_required_date in execution.index
+                else np.nan
+            )
+            if not (pd.notna(val) and np.isfinite(float(val)) and float(val) > 0):
+                missing_exec.append(symbol)
     funding_added = 0
     funding = pd.read_parquet(source(FUNDING_PATH))
     funding["funding_time"] = pd.to_datetime(funding["funding_time"], utc=True)
     if include_funding:
         additions = []
-        now = pd.Timestamp.now(tz="UTC")
         for number, symbol in enumerate(members, 1):
             if symbol not in required_symbols:
                 continue
@@ -220,8 +327,8 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
             if start >= now:
                 continue
             try:
-                fresh = paginate_funding_history(
-                    client.futures_funding_rate,
+                fresh = _retry(
+                    paginate_funding_history, client.futures_funding_rate,
                     symbol,
                     start,
                     now,
@@ -237,6 +344,8 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
             funding_added = sum(len(frame) for frame in additions)
             funding = _merge_funding(funding, additions)
 
+    _atomic_parquet(volumes.sort_index(), staging[quote_path])
+    _atomic_parquet(execution, staging[exec_path])
     _atomic_pickle(prices, staging[PRICE_PATH])
     _atomic_parquet(opens, staging[OPEN_PATH])
     if include_funding:
@@ -247,15 +356,18 @@ def refresh_daily_market_inputs(*, full_price_universe: bool, include_funding: b
     ]
     report = {
         "required_candle": required.isoformat(),
+        "next_midnight_opens": midnight,
         "missing_close": missing_close,
+        "exec_0100utc_through": str(execution.index.max()) if not execution.empty else None,
+        "exec_0100utc_required_date": exec_required_date.isoformat(),
+        "missing_exec_0100utc": missing_exec,
         "missing_open": missing_open,
         "missing_funding": funding_missing,
         "terminal_symbols": terminal,
         "funding_interval_hours": {symbol: funding_intervals.get(symbol, 8) for symbol in members},
         "failures": failed,
-        "status": "incomplete" if missing_close or missing_open or funding_missing or failed else "complete",
+        "status": "incomplete" if missing_close or missing_open or missing_exec or funding_missing or failed else "complete",
     }
-    report_path = INPUTS / "refresh_coverage.json"
     temporary = report_path.with_name(f".{report_path.name}.{os.getpid()}.tmp")
     if report["status"] == "complete":
         # Readers must reject an interrupted multi-file promotion.
@@ -302,7 +414,7 @@ def main() -> None:
                 sys.executable,
                 str(ROOT / "scripts/build_crypto_research_inputs.py"),
                 "--prices",
-                str(PRICE_PATH),
+                str(PRICE_PATH if PRICE_PATH.exists() else LEGACY_PRICE_PATH),
                 "--output",
                 str(INPUTS),
             ],

@@ -45,6 +45,16 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
+def _id_list_env(name: str) -> tuple[int, ...]:
+    raw = _env(name)
+    if raw is None:
+        return ()
+    try:
+        return tuple(int(item) for item in raw.split(","))
+    except ValueError as exc:
+        raise ValueError(f"{name} must contain comma-separated integer IDs") from exc
+
+
 def _optional_float_env(name: str) -> Optional[float]:
     raw = _env(name, None)
     if raw is None:
@@ -112,6 +122,12 @@ class Settings:
     breakout_pairs_params_path: Optional[Path]
     portfolio_value: float
     target_vol_annual: float
+    strategy_engine: str
+    gross_cap: float
+    final_buffer_frac: float
+    execution_basis: str
+    pairs_target_vol: float
+    telemetry_db_path: Path
     max_leverage: Optional[float]
     momentum_data_frequency: str
     breakout_data_frequency: str
@@ -134,6 +150,9 @@ class Settings:
     binance_rest_weight_per_minute: int
     binance_rest_cooldown_buffer_seconds: int
     binance_ws_shard_size: int
+    config_frozen_at: Optional[str] = None
+    telegram_allowed_user_ids: tuple[int, ...] = ()
+    telegram_allowed_chat_ids: tuple[int, ...] = ()
 
     @property
     def breakout_enabled(self) -> bool:
@@ -162,7 +181,8 @@ def load_settings() -> Settings:
     breakout_params_default = data_dir / "optimized_breakout_params.pkl"
     breakout_pairs_params_default = data_dir / "optimized_breakout_params_pairs.pkl"
     portfolio_value = _float_env("MOMO_PORTFOLIO_VALUE", 100000.0)
-    target_vol_annual = _float_env("MOMO_TARGET_VOL_ANNUAL", 0.2)
+    target_vol_annual = _float_env("MOMO_TARGET_VOL", 0.25)
+    telemetry_path = data_dir / "execution_telemetry.sqlite"
     max_leverage = _optional_float_env("MOMO_MAX_LEVERAGE")
     momentum_data_frequency = (_env("MOMO_MOMENTUM_DATA_FREQUENCY", "auto") or "auto").lower()
     breakout_data_frequency = (_env("MOMO_BREAKOUT_DATA_FREQUENCY", "auto") or "auto").lower()
@@ -194,6 +214,8 @@ def load_settings() -> Settings:
         charts_dir=charts_dir,
         momo_charts_dir=momo_charts_dir,
         telegram_bot_token=_env("TELEGRAM_BOT_TOKEN"),
+        telegram_allowed_user_ids=_id_list_env("MOMO_TELEGRAM_ALLOWED_USER_IDS"),
+        telegram_allowed_chat_ids=_id_list_env("MOMO_TELEGRAM_ALLOWED_CHAT_IDS"),
         telegram_verify_ssl=_bool_env("MOMO_TELEGRAM_VERIFY_SSL", True),
         binance_api_key=_env("BINANCE_API_KEY"),
         binance_api_secret=_env("BINANCE_API_SECRET"),
@@ -205,6 +227,13 @@ def load_settings() -> Settings:
         breakout_pairs_params_path=_path_env("MOMO_BREAKOUT_PAIRS_PARAMS_PATH", breakout_pairs_params_default),
         portfolio_value=portfolio_value,
         target_vol_annual=target_vol_annual,
+        strategy_engine=_env("MOMO_ENGINE") or "carver_v4_bo_two_cont_ex_fast5",
+        gross_cap=_float_env("MOMO_GROSS_CAP", 3.0),
+        final_buffer_frac=_float_env("MOMO_FINAL_BUFFER_FRAC", 0.10),
+        execution_basis=(_env("MOMO_EXECUTION_BASIS") or "0100utc").lower(),
+        config_frozen_at=_env("MOMO_CONFIG_FROZEN_AT"),
+        pairs_target_vol=_float_env("MOMO_PAIRS_TARGET_VOL", 0.10),
+        telemetry_db_path=_path_env("MOMO_TELEMETRY_DB_PATH", telemetry_path) or telemetry_path,
         max_leverage=max_leverage,
         momentum_data_frequency=momentum_data_frequency,
         breakout_data_frequency=breakout_data_frequency,

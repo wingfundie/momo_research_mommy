@@ -7,7 +7,7 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -75,6 +75,14 @@ def run_process(command: list[str], *, cwd: Path, timeout: int) -> None:
             raise subprocess.CalledProcessError(returncode, command)
 
 
+def _open_refresh_due(manifest: dict) -> bool:
+    if not manifest.get("incomplete_final_open"):
+        return False
+    cutoff = datetime.fromisoformat(manifest["data_cutoff"]).replace(tzinfo=timezone.utc)
+    hour = int(manifest.get("execution_basis", "0100utc")[:2])
+    return datetime.now(timezone.utc) >= cutoff + timedelta(days=1, hours=hour, minutes=5)
+
+
 def run_once(args: argparse.Namespace) -> int:
     from scripts.publish_dashboard_snapshot import _sha256
     state_path = ROOT / "data_store/dashboard_publish_state.json"
@@ -84,13 +92,17 @@ def run_once(args: argparse.Namespace) -> int:
         try:
             if not args.refresh_universe:
                 bundle = find_current_bundle(ROOT)
+                if bundle and _open_refresh_due(json.loads(
+                        (bundle / "xsec20/manifest.json").read_text(encoding="utf-8"))):
+                    bundle = None
                 if bundle is None:
                     try:
-                        _validate_runtime(ROOT / "data_store/xsec20_runtime")
+                        current = _validate_runtime(ROOT / "data_store/xsec20_runtime")
                     except (ValueError, OSError, KeyError):
                         pass
                     else:
-                        bundle = build_bundle(root=ROOT)
+                        if not _open_refresh_due(current):
+                            bundle = build_bundle(root=ROOT)
             if bundle is None:
                 _record_state(state_path, stage="refreshing")
                 refresh_command = [sys.executable, str(ROOT / "scripts/refresh_xsec20_snapshot.py")]

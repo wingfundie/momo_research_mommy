@@ -6,10 +6,11 @@ import numpy as np
 import datetime as dt
 from datetime import timedelta, timezone
 from telegram import BotCommand, Update
-from telegram.constants import ParseMode
+from telegram.constants import ChatAction, ParseMode
 from telegram.ext import (
     Application,
     ApplicationBuilder,
+    CallbackQueryHandler,
     CommandHandler,
     ContextTypes,
     MessageHandler,
@@ -43,17 +44,20 @@ from plotly.subplots import make_subplots
 import os
 import warnings
 import mommy_bot as momo
-import html
 import urllib3
 from pathlib import Path
 from typing import Any, Dict, Iterable, Tuple
+from contextlib import ExitStack
+from functools import wraps
+
 from momo_bot.config import settings
+from momo_bot.process_lock import producer_lock
 from momo_bot.binance_rate_limit import BinanceRestCircuitOpen
 from momo_bot.binance_stream import stream_closed_klines
 from momo_bot.candles import check_freshness
 from momo_bot.data_store import MarketDataStore
 from momo_bot.data_validation import infer_frequency
-from momo_bot import xsec_telegram
+from momo_bot import telegram_ui as ui, xsec_telegram
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -943,67 +947,21 @@ def _safe_format_multi_text(
     left_title: str = "LONG SIGNAL",
     right_title: str = "SHORT SIGNAL",
 ) -> str:
-    if (left_df is None or left_df.empty) and (right_df is None or right_df.empty):
-        return "No signals available."
-
-    columns: list[str] = []
-    if left_df is not None and not left_df.empty:
-        columns = list(left_df.columns)
-    elif right_df is not None and not right_df.empty:
-        columns = list(right_df.columns)
-    if not columns:
-        columns = ["Name", "Signal", "SR"]
-
-    def _placeholder(label: str) -> pd.DataFrame:
-        row = {col: "n/a" for col in columns}
-        row[columns[0]] = label
-        return pd.DataFrame([row], columns=columns)
-
-    if left_df is None or left_df.empty:
-        left_df = _placeholder("NO LONGS")
-    if right_df is None or right_df.empty:
-        right_df = _placeholder("NO SHORTS")
-
-    return momo.format_multi_text(left_df, right_df, left_title, right_title)
-
-
-def _plain_pre_text(formatted_text: str) -> str:
-    return (
-        formatted_text.replace("</pre>  <pre>", "\n\n")
-        .replace("</pre><pre>", "\n\n")
-        .replace("<pre>", "")
-        .replace("</pre>", "")
-    )
-
-
-def _split_lines_for_telegram(text: str, max_chars: int = 3800) -> list[str]:
-    chunks: list[str] = []
-    current: list[str] = []
-    current_len = 0
-    for line in text.splitlines():
-        line_len = len(line) + 1
-        if current and current_len + line_len > max_chars:
-            chunks.append("\n".join(current))
-            current = []
-            current_len = 0
-        if line_len > max_chars:
-            for start in range(0, len(line), max_chars):
-                chunks.append(line[start : start + max_chars])
+    blocks = []
+    for title, frame in ((left_title, left_df), (right_title, right_df)):
+        blocks.append(ui.section_header(title))
+        if frame is None or frame.empty:
+            blocks.append("No signals.")
             continue
-        current.append(line)
-        current_len += line_len
-    if current:
-        chunks.append("\n".join(current))
-    return chunks or [""]
+        for row in frame.to_dict("records"):
+            name = row.pop("Name", "")
+            blocks.append(ui.card_header(ui.clean_coin(name, 16)) + "\n" + ui.kv_lines(list(row.items())))
+    return "\n".join(blocks)
 
 
 async def _reply_table(update: Update, table_text: str) -> None:
-    if len(table_text) <= 3900:
-        await update.message.reply_text(text=table_text, parse_mode="HTML")
-        return
-    plain_text = _plain_pre_text(table_text)
-    for chunk in _split_lines_for_telegram(plain_text):
-        await update.message.reply_text(text=f"<pre>{html.escape(chunk)}</pre>", parse_mode="HTML")
+    for page in ui.paginate_html(ui.card_header("Legacy signals"), table_text.splitlines()):
+        await update.message.reply_text(page, parse_mode=ParseMode.HTML)
 
 
 def _get_momo_df(*, universe: list[str] | None = None) -> tuple[list[str], pd.DataFrame]:
@@ -1053,14 +1011,30 @@ def _get_breakout_df(
     return breakout_df
 
 
-# --- Momentum Handlers (Unchanged) ---
+async def _use_legacy(update, context, strategy: str, *, pairs: bool = False) -> bool:
+    if not xsec_telegram.wants_legacy(context.args):
+        return False
+    path = settings.breakout_price_data_path if strategy == "breakout" else settings.momentum_price_data_path
+    pair_path = settings.breakout_pairs_params_path
+    if path and path.is_file() and (not pairs or (pair_path and pair_path.is_file())):
+        try:
+            params, _, _ = await asyncio.to_thread(_load_latest_strategy_params, strategy)
+            if params:
+                return True
+        except (OSError, EOFError, pickle.UnpicklingError):
+            logger.warning("Could not read legacy %s parameters", strategy)
+    await update.message.reply_text(f"Legacy {strategy} files unavailable. Showing Strategy A.")
+    return False
+
+
+# --- Momentum handlers ---
 # Get L/S Signals for past 7 days
 async def curr_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="sr")
         return
-    await update.message.reply_text("Generating Trend signals for ALL...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     tickers, momo_df = _get_momo_df()
@@ -1082,10 +1056,10 @@ async def curr_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def curr_mom_str(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="strength")
         return
-    await update.message.reply_text("Generating Trend signals for ALL...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     tickers, momo_df = _get_momo_df()
@@ -1110,10 +1084,10 @@ async def curr_mom_str(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def l1_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="strength", sector="l1")
         return
-    await update.message.reply_text("Generating Trend signals for L1...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     _, momo_df = _get_momo_df(universe=L1)
@@ -1131,10 +1105,10 @@ async def l1_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def eth_beta_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="strength", sector="eth_beta")
         return
-    await update.message.reply_text("Generating Trend signals for ETH BETA...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     _, momo_df = _get_momo_df(universe=ETH_BETA)
@@ -1152,10 +1126,10 @@ async def eth_beta_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def sol_beta_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="strength", sector="sol_beta")
         return
-    await update.message.reply_text("Generating Trend signals for SOL BETA...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     _, momo_df = _get_momo_df(universe=SOL_BETA)
@@ -1173,10 +1147,10 @@ async def sol_beta_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def meme_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="strength", sector="meme")
         return
-    await update.message.reply_text("Generating Trend signals for memes...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     _, momo_df = _get_momo_df(universe=MEME)
@@ -1195,10 +1169,10 @@ async def meme_mom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 # Get L/S Signals for past 7 days
 async def curr_mom_top100(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="sr")
         return
-    await update.message.reply_text("Generating Trend signals for top 100 (sorted by SR)...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     tickers, momo_df = _get_momo_df(universe=top_100_mcap)
@@ -1220,10 +1194,10 @@ async def curr_mom_top100(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 async def curr_mom_str_top100(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.signals_command(update, context, sort_by="strength")
         return
-    await update.message.reply_text("Generating Trend signals for top 100 (sorted by Strength)...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('STARTING.....')
     print('GETTING MOMS.....')
     tickers, momo_df = _get_momo_df(universe=top_100_mcap)
@@ -1250,10 +1224,10 @@ async def curr_mom_str_top100(update: Update, context: ContextTypes.DEFAULT_TYPE
 # Get Curr Position Momentum
 async def port_mommy(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Sends explanation on how to use the bot."""
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.account_momentum_command(update, context)
         return
-    await update.message.reply_text("Generating Position Trend Signals ...")
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     print('GETTING MOMS.....')
     _tickers, momo_df = _get_momo_df()
     momo_df = momo.get_position_trend(momo_df)
@@ -1272,7 +1246,7 @@ async def chart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     Handles the /chart command. Generates and sends PnL and Signal charts for a given ticker.
     Usage: /chart BTCUSDT
     """
-    if not xsec_telegram.wants_legacy(context.args):
+    if not await _use_legacy(update, context, "momentum"):
         await xsec_telegram.ticker_chart_command(update, context)
         return
     try:
@@ -1287,10 +1261,10 @@ async def chart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             await update.message.reply_text("Please provide a ticker. Usage: /mc BTC [lookback] legacy")
             return
 
-        ticker = ticker_args[0].upper()
+        ticker = ticker_args[0].upper()[:40]
         if not ticker.endswith("USDT"):
             ticker += "USDT"
-        await update.message.reply_text(f"Generating charts for {ticker}...")
+        await xsec_telegram._chat_action(update, ChatAction.TYPING)
 
         # --- 1. Load Data ---
         # This part should match your existing bot structure
@@ -1353,7 +1327,9 @@ async def chart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         )
         
         # --- 4. Send the Chart Image ---
-        await update.message.reply_photo(photo=open(chart_filename, 'rb'))
+        await xsec_telegram._chat_action(update, ChatAction.UPLOAD_PHOTO)
+        with open(chart_filename, "rb") as image:
+            await update.message.reply_photo(photo=image)
 
     except Exception as e:
         print(f"Error in /chart command: {e}")
@@ -1361,10 +1337,12 @@ async def chart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 
 
-# --- NEW: Breakout Handlers ---
-### --- NEW: BREAKOUT HANDLERS --- ###
+# --- Breakout handlers ---
 async def breakout_sig_sr(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals (sorted by SR)...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="sr")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df()
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='SR', ascending=False)
@@ -1373,7 +1351,10 @@ async def breakout_sig_sr(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def breakout_sig_str(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals (sorted by Strength)...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="strength")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df()
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='Signal', ascending=True)
@@ -1382,7 +1363,10 @@ async def breakout_sig_str(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def l1_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for L1...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="strength", sector="l1")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df(universe=L1)
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='Signal', ascending=True)
@@ -1391,7 +1375,10 @@ async def l1_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def eth_beta_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for ETH BETA...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="strength", sector="eth_beta")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df(universe=ETH_BETA)
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='Signal', ascending=True)
@@ -1400,7 +1387,10 @@ async def eth_beta_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def sol_beta_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for SOL BETA...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="strength", sector="sol_beta")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df(universe=SOL_BETA)
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='Signal', ascending=True)
@@ -1409,7 +1399,10 @@ async def sol_beta_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def meme_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for MEMES...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="strength", sector="meme")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df(universe=MEME)
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='Signal', ascending=True)
@@ -1418,7 +1411,10 @@ async def meme_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def breakout_top100(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for top 100 (sorted by SR)...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="sr")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df(universe=top_100_mcap)
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='SR', ascending=False)
@@ -1427,7 +1423,10 @@ async def breakout_top100(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _reply_table(update, table_text)
 
 async def breakout_str_top100(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for top 100 (sorted by Strength)...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.signals_command(update, context, sort_by="strength")
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df(universe=top_100_mcap)
     breakout_df['Name'] = breakout_df['Name'].str.removesuffix('USDT')
     shorts = breakout_df[breakout_df['Direction'] == 'SHORT'].sort_values(by='Signal', ascending=True)
@@ -1436,7 +1435,10 @@ async def breakout_str_top100(update: Update, context: ContextTypes.DEFAULT_TYPE
     await _reply_table(update, table_text)
 
 async def breakout_str_pairs(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Breakout signals for pairs (sorted by Strength)...")
+    if not await _use_legacy(update, context, "breakout", pairs=True):
+        await xsec_telegram.pairs_command(update, context)
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     if not settings.breakout_pairs_params_path or not settings.breakout_pairs_params_path.exists():
         await update.message.reply_text(
             "Pairs params not configured. Set MOMO_BREAKOUT_PAIRS_PARAMS_PATH (see .env.example)."
@@ -1453,7 +1455,10 @@ async def breakout_str_pairs(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 
 async def port_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Generating Position Breakout Signals...")
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.account_momentum_command(update, context)
+        return
+    await xsec_telegram._chat_action(update, ChatAction.TYPING)
     breakout_df = _get_breakout_df()
     print(breakout_df.columns)
     breakout_df = get_position_break(breakout_df) # Assuming this function is generic enough
@@ -1469,19 +1474,22 @@ async def chart_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     Handles /chart_breakout command. Generates charts for the breakout strategy.
     Usage: /chart_breakout BTCUSDT (or /chart_breakout BTC)
     """
+    if not await _use_legacy(update, context, "breakout"):
+        await xsec_telegram.ticker_chart_command(update, context)
+        return
     try:
         period, days = xsec_telegram.parse_lookback(context.args, default="60d")
         ticker_args = [
             arg for arg in context.args
-            if xsec_telegram.lookback_token(str(arg)) is None
+            if str(arg).lower() != "legacy" and xsec_telegram.lookback_token(str(arg)) is None
         ]
         if not ticker_args:
             await update.message.reply_text("Please provide a ticker. Usage: /bc BTC [lookback]")
             return
-        ticker = ticker_args[0].upper()
+        ticker = ticker_args[0].upper()[:40]
         if not ticker.endswith("USDT"):
             ticker = f"{ticker}USDT"
-        await update.message.reply_text(f"Generating Breakout charts for {ticker}...")
+        await xsec_telegram._chat_action(update, ChatAction.TYPING)
 
         price_data, opt_params, ticker_map, freq, breakout_rules, runtime_config = load_data_breakout()
 
@@ -1531,7 +1539,9 @@ async def chart_breakout(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         
         # --- Send the saved PNG image file ---
-        await update.message.reply_photo(photo=open(chart_filename, 'rb'))
+        await xsec_telegram._chat_action(update, ChatAction.UPLOAD_PHOTO)
+        with open(chart_filename, "rb") as image:
+            await update.message.reply_photo(photo=image)
     except Exception as e:
         print(f"Error in /chart_breakout command: {e}")
         await update.message.reply_text("An error occurred while generating the breakout chart.")
@@ -1559,19 +1569,38 @@ async def _start_market_data_streams(application: Application) -> None:
     try:
         await application.bot.set_my_commands(
             [
-                BotCommand("mom_sig_str", "XSec momentum by signal strength"),
-                BotCommand("mom_sig_sr", "Momentum by standalone Sharpe"),
-                BotCommand("mc", "Ticker return, signal and rank charts"),
-                BotCommand("portfolio", "Target weights, notionals and quantities"),
-                BotCommand("rebalance", "Read-only model rebalance sheet"),
-                BotCommand("risk", "Exposure and realized-volatility analytics"),
+                BotCommand("today", "Daily briefing and navigation"),
+                BotCommand("why", "Explain a target, e.g. why ETH"),
+                BotCommand("speeds", "Five forecasts or speeds perf 1y"),
+                BotCommand("attribution", "Contribution by coin, sector or strategy"),
+                BotCommand("conflicts", "Find opposing signals and reversed targets"),
+                BotCommand("regime", "Market conditions and historical buckets"),
+                BotCommand("eligibility", "Check history and cost gates"),
+                BotCommand("diversification", "Effective bets and risk concentration"),
+                BotCommand("replay", "Reconstruct a past decision"),
+                BotCommand("forward", "Track post-freeze model returns"),
+                BotCommand("learn", "Strategy concepts with snapshot examples"),
+                BotCommand("portfolio", "Strategy A targets, quantities and ticker SR"),
+                BotCommand("rebalance", "Read-only model trades"),
+                BotCommand("sleeves", "TS, XS, netted and separate pairs results"),
+                BotCommand("pairs", "Isolated BTC crosses and hedges"),
+                BotCommand("breakout_pairs", "Isolated BTC crosses and hedges"),
+                BotCommand("execution", "Recorded execution costs by liquidity tier"),
+                BotCommand("mom_sig_str", "Breakout strength and ticker SR"),
+                BotCommand("mom_sig_sr", "Standalone breakout Sharpe"),
+                BotCommand("breakout_sig_str", "Breakout strength and ticker SR"),
+                BotCommand("breakout_sig_sr", "Standalone breakout Sharpe"),
+                BotCommand("mc", "Ticker charts and standalone SR"),
+                BotCommand("bc", "Ticker charts and standalone SR"),
+                BotCommand("portfolio_momo", "Compare Binance positions with Strategy A"),
+                BotCommand("portfolio_breakout", "Compare Binance positions with Strategy A"),
+                BotCommand("risk", "Exposure and realized volatility"),
                 BotCommand("performance", "Portfolio returns vs an asset"),
-                BotCommand("distribution", "Cross-sectional signal percentiles"),
-                BotCommand("changes", "Largest daily signal and target changes"),
-                BotCommand("portfolio_momo", "Assess current Binance positions"),
-                BotCommand("model", "Pinned model parameters and lineage"),
-                BotCommand("health", "Snapshot freshness and universe status"),
-                BotCommand("manual", "Command and lookback guide"),
+                BotCommand("distribution", "Forecast percentiles and breadth"),
+                BotCommand("changes", "Largest signal and target changes"),
+                BotCommand("model", "Parameters and period Sharpes"),
+                BotCommand("health", "Snapshot freshness and open coverage"),
+                BotCommand("manual", "All commands, aliases and lookbacks"),
             ]
         )
     except Exception:
@@ -1583,7 +1612,7 @@ async def _start_market_data_streams(application: Application) -> None:
     tasks: list[asyncio.Task] = []
     try:
         momentum_params, _, _ = _load_latest_strategy_params("momentum")
-        if momentum_params:
+        if momentum_params and settings.momentum_price_data_path.is_file():
             tasks.append(
                 asyncio.create_task(
                     stream_closed_klines(
@@ -1599,7 +1628,7 @@ async def _start_market_data_streams(application: Application) -> None:
 
     try:
         breakout_params, _, _ = _load_latest_strategy_params("breakout")
-        if breakout_params and _breakout_store is not None:
+        if breakout_params and _breakout_store is not None and settings.breakout_price_data_path.is_file():
             tasks.append(
                 asyncio.create_task(
                     stream_closed_klines(
@@ -1636,6 +1665,21 @@ def _parse_bare_command(text: str | None) -> tuple[str, list[str]] | None:
     return parts[0].lower(), parts[1:]
 
 
+_ACCOUNT_COMMANDS = {"portfolio_momo", "portfolio_breakout"}
+
+
+def _guard_command(name, handler):
+    @wraps(handler)
+    async def guarded(update, context):
+        if not xsec_telegram._is_authorized(update, sensitive_account=name in _ACCOUNT_COMMANDS):
+            message = getattr(update, "effective_message", None) or update.message
+            await message.reply_text("Unauthorized.")
+            return
+        await handler(update, context)
+
+    return guarded
+
+
 async def _dispatch_bare_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -1650,6 +1694,9 @@ async def _dispatch_bare_command(
     handler = context.application.bot_data.get("bare_command_handlers", {}).get(command)
     if handler is None:
         return
+    if not xsec_telegram._is_authorized(update, sensitive_account=command in _ACCOUNT_COMMANDS):
+        await message.reply_text("Unauthorized.")
+        return
     context.args = args
     await handler(update, context)
 
@@ -1660,6 +1707,17 @@ async def _dispatch_bare_command(
 def main():
     if not settings.telegram_bot_token:
         raise RuntimeError("TELEGRAM_BOT_TOKEN is not set (see .env.example).")
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(producer_lock(settings.data_dir / "mom_break_bot.lock"))
+        except RuntimeError as exc:
+            raise RuntimeError("Another mom_break_bot instance is already running") from exc
+        if not (settings.telegram_allowed_user_ids or settings.telegram_allowed_chat_ids):
+            logger.warning("Set MOMO_TELEGRAM_ALLOWED_USER_IDS in .env to restrict private account access.")
+        _run_polling()
+
+
+def _run_polling():
     logging.getLogger("httpx").setLevel(logging.WARNING)
     application_builder = (
         ApplicationBuilder()
@@ -1674,63 +1732,12 @@ def main():
         ).get_updates_request(HTTPXRequest(**request_kwargs))
     application = application_builder.build()
     application.add_error_handler(_handle_command_error)
-    
-    # --- Momentum Handlers (Unchanged) ---
-    mom_handler =  CommandHandler('mom_sig_sr', curr_mom)
-    mom_handler_str =  CommandHandler('mom_sig_str', curr_mom_str)
-    mom_handler_100 =  CommandHandler('mom_sr_100', curr_mom_top100)
-    mom_handler_str_100 =  CommandHandler('mom_str_100', curr_mom_str_top100)
-    l1_mom_handler = CommandHandler('mom_l1', l1_mom)
-    eth_beta_mom_handler = CommandHandler('mom_eth_beta', eth_beta_mom)
-    sol_beta_mom_handler = CommandHandler('mom_sol_beta', sol_beta_mom)
-    meme_mom_handler = CommandHandler('mom_meme', meme_mom)
-    # short_mom_handler =  CommandHandler('mom_sig_short', short_mom)
-    port_mom_handler = CommandHandler('portfolio_momo', port_mommy)
-    chart_handler = CommandHandler('mc', chart_command)
-
-    application.add_handler(mom_handler)
-    application.add_handler(mom_handler_str)
-    application.add_handler(mom_handler_100)
-    application.add_handler(mom_handler_str_100)
-    application.add_handler(l1_mom_handler)
-    application.add_handler(eth_beta_mom_handler)
-    application.add_handler(sol_beta_mom_handler)
-    application.add_handler(meme_mom_handler)
-    # application.add_handler(short_mom_handler)
-    application.add_handler(port_mom_handler)
-    application.add_handler(chart_handler)
-    application.add_handler(CommandHandler('model', xsec_telegram.model_command))
-    application.add_handler(CommandHandler('portfolio', xsec_telegram.portfolio_command))
-    application.add_handler(CommandHandler('rebalance', xsec_telegram.rebalance_command))
-    application.add_handler(CommandHandler('risk', xsec_telegram.risk_command))
-    application.add_handler(CommandHandler('performance', xsec_telegram.performance_command))
-    application.add_handler(CommandHandler('distribution', xsec_telegram.distribution_command))
-    application.add_handler(CommandHandler('changes', xsec_telegram.changes_command))
-    application.add_handler(CommandHandler('health', xsec_telegram.health_command))
-    application.add_handler(CommandHandler('manual', xsec_telegram.manual_command))
-    application.add_handler(CommandHandler('help', xsec_telegram.manual_command))
+    _register_commands(application)
+    print("Strategy A Telegram bot is running...")
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
-    # --- Breakout Handlers ---
-    breakout_params, _, _ = _load_latest_strategy_params("breakout")
-    breakout_ready = bool(settings.breakout_price_data_path and settings.breakout_price_data_path.exists() and breakout_params)
-    # Only register breakout commands if configured; otherwise keep bot startup healthy.
-    if breakout_ready:
-        application.add_handler(CommandHandler('breakout_sig_sr', breakout_sig_sr))
-        application.add_handler(CommandHandler('breakout_sig_str', breakout_sig_str))
-        application.add_handler(CommandHandler('breakout_l1', l1_breakout))
-        application.add_handler(CommandHandler('breakout_eth_beta', eth_beta_breakout))
-        application.add_handler(CommandHandler('breakout_sol_beta', sol_beta_breakout))
-        application.add_handler(CommandHandler('breakout_meme', meme_breakout))
-        application.add_handler(CommandHandler('breakout_sr_100', breakout_top100))
-        application.add_handler(CommandHandler('breakout_str_100', breakout_str_top100))
-        application.add_handler(CommandHandler('breakout_pairs', breakout_str_pairs))
-        application.add_handler(CommandHandler('portfolio_breakout', port_breakout))
-        application.add_handler(CommandHandler('chart_breakout', chart_breakout))
-        application.add_handler(CommandHandler('bc', chart_breakout))
-    else:
-        print("Breakout commands disabled (missing breakout data or params).")
-
+def _register_commands(application: Application) -> None:
     bare_command_handlers = {
         "mom_sig_sr": curr_mom,
         "mom_sig_str": curr_mom_str,
@@ -1742,6 +1749,20 @@ def main():
         "mom_meme": meme_mom,
         "portfolio_momo": port_mommy,
         "mc": chart_command,
+        "today": xsec_telegram.today_command,
+        "why": xsec_telegram.why_command,
+        "speeds": xsec_telegram.speeds_command,
+        "attribution": xsec_telegram.attribution_command,
+        "attr": xsec_telegram.attribution_command,
+        "conflicts": xsec_telegram.conflicts_command,
+        "regime": xsec_telegram.regime_command,
+        "eligibility": xsec_telegram.eligibility_command,
+        "elig": xsec_telegram.eligibility_command,
+        "diversification": xsec_telegram.diversification_command,
+        "div": xsec_telegram.diversification_command,
+        "replay": xsec_telegram.replay_command,
+        "forward": xsec_telegram.forward_command,
+        "learn": xsec_telegram.learn_command,
         "model": xsec_telegram.model_command,
         "portfolio": xsec_telegram.portfolio_command,
         "rebalance": xsec_telegram.rebalance_command,
@@ -1752,29 +1773,29 @@ def main():
         "health": xsec_telegram.health_command,
         "manual": xsec_telegram.manual_command,
         "help": xsec_telegram.manual_command,
+        "sleeves": xsec_telegram.sleeves_command,
+        "execution": xsec_telegram.execution_command,
+        "pairs": breakout_str_pairs,
+        "breakout_sig_sr": breakout_sig_sr,
+        "breakout_sig_str": breakout_sig_str,
+        "breakout_l1": l1_breakout,
+        "breakout_eth_beta": eth_beta_breakout,
+        "breakout_sol_beta": sol_beta_breakout,
+        "breakout_meme": meme_breakout,
+        "breakout_sr_100": breakout_top100,
+        "breakout_str_100": breakout_str_top100,
+        "breakout_pairs": breakout_str_pairs,
+        "portfolio_breakout": port_breakout,
+        "chart_breakout": chart_breakout,
+        "bc": chart_breakout,
     }
-    if breakout_ready:
-        bare_command_handlers.update(
-            {
-                "breakout_sig_sr": breakout_sig_sr,
-                "breakout_sig_str": breakout_sig_str,
-                "breakout_l1": l1_breakout,
-                "breakout_eth_beta": eth_beta_breakout,
-                "breakout_sol_beta": sol_beta_breakout,
-                "breakout_meme": meme_breakout,
-                "breakout_sr_100": breakout_top100,
-                "breakout_str_100": breakout_str_top100,
-                "breakout_pairs": breakout_str_pairs,
-                "portfolio_breakout": port_breakout,
-                "chart_breakout": chart_breakout,
-                "bc": chart_breakout,
-            }
-        )
+    bare_command_handlers = {name: _guard_command(name, handler) for name, handler in bare_command_handlers.items()}
+    for name, handler in bare_command_handlers.items():
+        application.add_handler(CommandHandler(name, handler))
     application.bot_data["bare_command_handlers"] = bare_command_handlers
+    application.add_handler(CallbackQueryHandler(xsec_telegram.callback_handler))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, _dispatch_bare_command))
 
-    print("Bot is running with both Momentum and Breakout commands...")
-    application.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__ == '__main__':
     main()
