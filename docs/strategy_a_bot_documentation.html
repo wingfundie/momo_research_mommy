@@ -639,13 +639,13 @@
     <div class="nav-group">
       <div class="nav-label">Command Reference</div>
       <ul class="nav-list">
-        <li><a href="#commands">All 49 Commands <span class="nav-pill">49</span></a></li>
+        <li><a href="#commands">All 51 Commands <span class="nav-pill">51</span></a></li>
         <li><a href="#cmd-today">Daily Briefing &amp; Ops</a></li>
         <li><a href="#cmd-why">Decision Explainability</a></li>
         <li><a href="#cmd-signals">Signals &amp; Sector Scans</a></li>
         <li><a href="#cmd-portfolio">Portfolio &amp; Risk</a></li>
         <li><a href="#cmd-performance">Performance &amp; Attribution</a></li>
-        <li><a href="#cmd-research">Research &amp; Learning</a></li>
+        <li><a href="#cmd-regime">Research &amp; Learning</a></li>
       </ul>
     </div>
 
@@ -656,7 +656,7 @@
         <li><a href="#charts">Chart Catalog <span class="nav-pill">16</span></a></li>
         <li><a href="#glossary">Numbers &amp; Traps</a></li>
         <li><a href="#config">Config &amp; Security</a></li>
-        <li><a href="#cheatsheet">49-Command Matrix</a></li>
+        <li><a href="#cheatsheet">51-Command Matrix</a></li>
       </ul>
     </div>
   </aside>
@@ -665,11 +665,11 @@
   <main class="main">
     <!-- HERO -->
     <header class="hero">
-      <div class="eyebrow">Production Operator Manual · Carver v4 · Read-Only Telegram Interface</div>
+      <div class="eyebrow">Production Operator Manual · Carver v4 · Telegram Interface</div>
       <h1>Strategy A Telegram Bot Documentation</h1>
       <p>
         Complete guide to the <strong>Two-Sleeve Continuous Breakout (20–320d)</strong> systematic crypto momentum bot.
-        Learn how signals turn into buffered portfolio targets, what every one of the <strong>49 commands</strong> and
+        Learn how signals turn into buffered portfolio targets, what every one of the <strong>51 commands</strong> and
         <strong>16 dark-theme charts</strong> actually calculates, and exactly <strong>when and why</strong> to use each view.
       </p>
       <div class="stat-strip">
@@ -695,7 +695,7 @@
         </div>
         <div class="stat-box">
           <div class="stat-k">Safety Posture</div>
-          <div class="stat-v">Read-Only</div>
+          <div class="stat-v">Analytics</div>
           <div class="stat-note">Never sends orders</div>
         </div>
       </div>
@@ -846,7 +846,7 @@
       <h2>3. Operator Playbooks — Which Commands to Run &amp; When</h2>
       <div class="grid-2">
         <div class="card">
-          <span class="badge b-teal">Playbook A · Every Morning (01:05+ UTC)</span>
+          <span class="badge b-teal">Playbook A · Every Morning (after the 01:06 UTC update)</span>
           <h4>60-Second Daily Check-In</h4>
           <div class="step-chain">
             <span class="step-chip">/today</span><span class="step-arrow">→</span>
@@ -912,7 +912,7 @@
             <tr>
               <td><strong>Slash or Bare Text</strong></td>
               <td><code>/why ETH</code> or <code>why ETH</code></td>
-              <td>Both work identically in private chat. Bare text is case-insensitive and supports all 49 commands and aliases.</td>
+              <td>Both work identically in private chat. Bare text is case-insensitive and supports all 51 commands and aliases.</td>
             </tr>
             <tr>
               <td><strong>Flexible Lookbacks</strong></td>
@@ -926,8 +926,8 @@
             </tr>
             <tr>
               <td><strong>Row Count <code>N</code></strong></td>
-              <td><code>/conflicts 20</code>, <code>/mom_sig_str 15 90d</code></td>
-              <td>Clamped to <code>1–25</code> rows (defaults to <code>10</code> on signals/changes/attribution, <code>15</code> on conflicts).</td>
+              <td><code>/conflicts 12</code>, <code>/mom_sig_str 15 90d</code></td>
+              <td>Signals, changes and attribution default to 10 rows and accept 1–25. Tables preview up to 12 rows. Conflicts defaults to 12.</td>
             </tr>
             <tr>
               <td><strong>Unit Toggle</strong></td>
@@ -951,7 +951,7 @@
 
     <!-- SECTION 5: INTERACTIVE COMMAND DIRECTORY -->
     <section id="commands">
-      <h2>5. Complete Command Reference (All 49 Registered Commands)</h2>
+      <h2>5. Complete Command Reference (All 51 Registered Commands)</h2>
       <p>
         Filter by category or search by command name, alias, concept (e.g. <em>buffer</em>, <em>drawdown</em>, <em>beta</em>, <em>slippage</em>, <em>pairs</em>, <em>meme</em>), or question.
       </p>
@@ -959,7 +959,7 @@
       <div class="toolbar">
         <div class="toolbar-top">
           <input type="search" id="cmdSearch" class="search-input" placeholder="Search commands, aliases, metrics, or use cases (e.g. 'why', 'buffer', 'drawdown', 'binance', 'chart')…" />
-          <span class="match-count" id="matchCount">Showing 24 command groups (49 commands)</span>
+          <span class="match-count" id="matchCount">Showing 24 command groups (51 commands)</span>
         </div>
         <div class="filter-pills" id="filterPills">
           <button class="pill-btn active" data-cat="all" type="button">All Sections</button>
@@ -990,26 +990,21 @@
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Aggregates the entire latest snapshot into one single-screen executive card: data freshness &amp; <code>01:00 UTC</code> settlement state, Long/Short/Gross/Net exposure, TS vs XS gross split, current 5-dimension market regime label, unrounded rebalance turnover &amp; estimated cost preview, total TS/XS conflict count, top 3 seven-day winners and losers, and post-freeze forward tracking status.</p>
+              <p>Shows net direction, gross and net exposure, sleeve sizes, regime, estimated turnover and cost, conflicts, seven-day leaders and any settled forward results. The first line flags stale data or pending settlement.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Your #1 morning entry point. One tap tells you whether data settled cleanly, how aggressively the book is positioned, what kind of market you are in, and whether today's rebalance is big or quiet — with inline buttons jumping directly into every deeper view.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~5 ms warm</span></div>Strategy A · 2026-12-31  FRESH
-01:00 UTC · settled
-Long 59.7% · Short 88.8%
-Gross 148.5% · Net -29.1%
-TS / XS gross 31.9% / 135.6%
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~5 ms warm</span></div>Net short 29.1% · 36 conflicts · $14 est. trade
+Strategy A · 31 Dec · Bearish, narrow, high dispersion
 
-▎ Market regime
-▎ Bearish / Narrow / High Dispersion
+Metric                     Now
+Gross / Net %    148.5 / -29.1
+TS / XS gross %   31.9 / 135.6
+7d best / worst       M / ZAMA
 
-Rebalance preview  13.9% · $14 cost
-Conflicts          36
-7d winners         M +0.63% · FF +0.53%
-7d losers          ZAMA -0.42% · SENT -0.25%
-Forward            tracking · 0 days</div>
+01:00 UTC · $100k sizing</div>
             </div>
           </div>
         </article>
@@ -1033,23 +1028,22 @@ Forward            tracking · 0 days</div>
               <div class="cmd-section-label">How it works</div>
               <p>Traces a single coin step-by-step through the Strategy A engine: raw directional TS weight (pre-buffer), XS universe average forecast, cross-sectional percentile, and XS weight; sums <code>TS Raw + XS = Unbuffered Target</code>; compares against the coin's <strong>drifted prior weight</strong> to show exact outer-buffer clipping/suppression; and reports annualized blended volatility and gross-cap room. Appending <code>full</code> adds spot price, XS signal, exact buffer half-width, dominant sleeve, FDM, and all 5 horizon forecasts. Renders a 2-panel dark chart (Weight Bridge + Cross-Sectional Context).</p>
               <div class="cmd-why">
-                <strong>Why you'd use it:</strong> Whenever a position looks counterintuitive (e.g., ETH trending down yet sized LONG). Eliminates black-box guesswork in one message and anchors the 8-button ticker drill-down menu.
+                <strong>Why you'd use it:</strong> Whenever a position looks counterintuitive (e.g., ETH trending down yet sized LONG). Eliminates black-box guesswork in one message and anchors the four ticker buttons.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Bridge Chart</span><span>~5 ms warm</span></div>🟢 ETH · Strategy A · LONG  (2026-12-31)
-▎ ⚠ Sleeve conflict
-▎ ETH is LONG at +1.52%. XS (+1.99%)
-▎ outweighs negative TS (-0.31% raw).
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~5 ms warm</span></div>ETH LONG +1.5% — XS outweighs negative TS
+Strategy A · 31 Dec · 67.7% ann. vol
 
-▸ DIRECTIONAL BREAKOUT · TS
-Forecast -4.07 · TS Raw -0.31%
-▸ RELATIVE STRENGTH · XS
-Univ mean -8.29 · Pct 79.0% · Wt +1.99%
-▸ COMBINED POSITION
-Unbuffered Sum  +1.67% · Buffer Δ -0.15%
-Drifted Held → Target  +1.25% → +1.52%
-Target USD  +$1,519 · Vol 67.7% ann.</div>
+Step               %
+TS raw         -0.31
+XS relative    +1.99
+Unbuffered     +1.67
+Buffer         -0.15
+Final target   +1.52
+Drifted held   +1.25
+
+01:00 UTC · $100k sizing</div>
             </div>
           </div>
         </article>
@@ -1078,18 +1072,15 @@ Target USD  +$1,519 · Vol 67.7% ann.</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 2-Panel Chart</span><span>~5 ms warm</span></div>ETH · Speeds · 120d
-Hor   Fcast   Dir Elig
-──────────────────────
-20d  +11.86  LONG  yes
-40d   +0.68  LONG  yes
-80d   -9.98 SHORT  yes
-160d  -9.82 SHORT  yes
-320d  -9.17 SHORT  yes
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~5 ms warm</span></div>ETH 60% aligned · combined -4.1 (FDM 1.24)
+Strategy A · 31 Dec · 120d
 
-FDM 1.24 · Combined -4.07 · Agree 60%
-▸ RECENT FLIPS · 14D
-20d · 11 days ago  |  40d · 0 days ago</div>
+Hor   Fcast   Dir Gate
+20d  +11.86  LONG   ok
+40d   +0.68  LONG   ok
+80d   -9.98 SHORT   ok
+160d  -9.82 SHORT   ok
+320d  -9.17 SHORT   ok</div>
             </div>
           </div>
         </article>
@@ -1116,15 +1107,14 @@ FDM 1.24 · Combined -4.07 · Agree 60%
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~4 ms warm</span></div>Universe eligibility (100 coins)
-Average FDM  1.21
-Hor Pass Cost gate Maturity
-───────────────────────────
-20d  100         0        0
-40d   98         0        2
-80d   94         0        6
-160d  86         0       14
-320d  72         0       28</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~4 ms warm</span></div>72 of 100 pass all 5 speeds · avg FDM 1.21
+
+Hor  Pass Cost Hist
+20d   100    0    0
+40d    98    0    2
+80d    94    0    6
+160d   86    0   14
+320d   72    0   28</div>
             </div>
           </div>
         </article>
@@ -1134,34 +1124,29 @@ Hor Pass Cost gate Maturity
           <div class="cmd-head">
             <div>
               <div class="cmd-syntax">/conflicts [N]</div>
-              <div class="cmd-aliases">Bare: <code>conflicts 15</code> · Default <code>N=15</code> (1–25)</div>
+              <div class="cmd-aliases">Try <code>conflicts 10</code> · Default preview of 12</div>
             </div>
             <div class="cmd-meta">
               <span class="badge b-gold">Explainability</span>
               <span class="badge b-blue">1 Chart</span>
-              <button class="copy-btn" data-copy="/conflicts 15" type="button">Copy</button>
+              <button class="copy-btn" data-copy="/conflicts 10" type="button">Copy</button>
             </div>
           </div>
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Scans the active universe for every coin where the directional TS trend and relative-strength XS weight point in opposite directions. Counts full target reversals (<code>TS−/Net+</code> and <code>TS+/Net−</code>), ranks the strongest disagreements showing TS forecast/weight, XS weight/percentile, and which sleeve dominates (<code>XS leads</code> or <code>TS leads</code>), and renders a 4-quadrant scatter chart with de-crowded leader-line coin labels.</p>
+              <p>Counts opposing sleeves and target reversals. The largest absolute difference between TS and XS weights appears first. Compare TS forecasts with XS and final weights, then use the scatter chart to locate the other coins.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Immediately see where your two sleeves are pulling against each other — especially in bear markets where XS buys relative-strength survivors whose raw price trend is still negative.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 4-Quadrant Chart</span><span>~7 ms warm</span></div>36 conflicts · net targets
-▎ TS−/Net+ · 25 of 100 have negative
-▎ trend but positive target.
-▎ TS+/Net− · 0 have positive trend
-▎ but negative target.
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~7 ms warm</span></div>36 sleeve conflicts · 25 negative trends held long
+Strategy A · 31 Dec
 
-▸ TARGET REVERSAL
-🟢 TRX  +4.24% · XS leads
-   TS -1.6 / -0.46% · XS +4.70% / 86%
-🟢 ETH  +1.52% · XS leads
-   TS -4.1 / -0.47% · XS +1.99% / 79%</div>
+Coin   TS   XS%  Tgt%
+TRX  -1.6 +4.70 +4.24
+ETH  -4.1 +1.99 +1.52</div>
             </div>
           </div>
         </article>
@@ -1189,15 +1174,12 @@ Hor Pass Cost gate Maturity
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + ±45d Chart</span><span>~5 ms warm</span></div>ETH · Replay · 2026-10-15
-▎ Why this target — TS + XS bridge...
-Hor   Fcast   Dir Elig
-──────────────────────
-20d   -8.41 SHORT  yes
-...
-▸ NEXT OPEN · 2026-10-16
-Next-day return  -1.84%
-Contribution     +0.032%</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~5 ms warm</span></div>15 Oct · ETH contributed +0.032%
+Strategy A · Next open 16 Oct 26
+
+Step           %
+Next-day % -1.84
+Contrib % +0.032</div>
             </div>
           </div>
         </article>
@@ -1225,13 +1207,15 @@ Contribution     +0.032%</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 4 Charts</span><span>~6 ms warm</span></div>ETH · 6m
-Strategy A · 01:00 UTC · 25% vol / 3× cap
-Standalone SR   +0.52
-Current target  LONG +1.52%
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~6 ms warm</span></div>ETH LONG +1.5% · 0.52 standalone SR (6m)
+Strategy A · 31 Dec
+
+Metric          Value
+Target %        +1.52
 TS forecast     -4.07
-XS percentile   79.0%
-Contribution    +0.418%</div>
+XS pct           79.0
+Standalone SR    0.52
+Contrib %      +0.418</div>
             </div>
           </div>
         </article>
@@ -1256,19 +1240,18 @@ Contribution    +0.418%</div>
               <p>• <strong>Strength family</strong> (<code>*_sig_str</code>, <code>*_str_100</code>, and sector filters <code>*_l1</code>, <code>*_eth_beta</code>, <code>*_sol_beta</code>, <code>*_meme</code>): splits Positive vs Negative XS coins ranked by relative-strength percentile.<br/>
               • <strong>Sharpe family</strong> (<code>*_sig_sr</code>, <code>*_sr_100</code>): splits Positive vs Negative TS trend coins ranked by individual coin standalone breakout Sharpe over <code>[lookback]</code> (requires ≥30 valid returns; display-only).</p>
               <div class="cmd-why">
-                <strong>Why you'd use it:</strong> Scan market leadership or laggards across the whole universe or within a specific narrative sector (L1s, ETH Beta, SOL Beta, Memes) using mobile-friendly 2-line cards that never wrap.
+                <strong>Why you'd use it:</strong> Scan market leadership or laggards across the whole universe or within a specific narrative sector (L1s, ETH Beta, SOL Beta, Memes) using compact signal tables.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (Mobile Cards)</span><span>~15 ms warm</span></div>Relative strength · SR · all
-▸ POSITIVE XS
-🟢 JST  +5.27% · LONG
-   TS +13.7 · XS LONG · Rk 97% · SR +3.20
-🟢 HYPE +3.98% · LONG
-   TS +1.9 · XS LONG · Rk 97% · SR -0.24
-▸ NEGATIVE XS
-🔴 FET  -2.82% · SHORT
-   TS -16.5 · XS SHORT · Rk 1% · SR +0.48</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~15 ms warm</span></div>Relative strength · top 10 (all SR)
+Longs
+Coin    TS Rk%  Tgt%    SR
+JST  +13.7  97  +5.3  3.20
+HYPE  +1.9  97  +4.0 -0.24
+Shorts
+Coin    TS Rk%  Tgt%    SR
+FET  -16.5   1  -2.8  0.48</div>
             </div>
           </div>
         </article>
@@ -1295,16 +1278,11 @@ Contribution    +0.418%</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Delta Chart</span><span>~6 ms warm</span></div>Target Δ · 1d
-▎ Driver estimates the largest effect
-▎ on the target change.
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~6 ms warm</span></div>Largest 1d move: PRL -1.42% (Rel Strength)
 
-🔴 PRL  -1.42%
-   Forecast Δ -3.10 · Rank Δ -14.0%
-   Driver  Rel Strength
-🟢 VVV  +1.18%
-   Forecast Δ +4.85 · Rank Δ +9.0%
-   Driver  Forecast</div>
+Coin dTgt% dFct      Why
+PRL  -1.42 -3.1       XS
+VVV  +1.18 +4.8 Forecast</div>
             </div>
           </div>
         </article>
@@ -1331,13 +1309,14 @@ Contribution    +0.418%</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Spaghetti Chart</span><span>~7 ms warm</span></div>Distribution · 180d
-Universe   100
-Average    -8.29
-P25 / P75  -13.28 / -5.27
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~7 ms warm</span></div>Universe -8.29 average · 11% positive
 
-▸ POSITIVE BREADTH
-▓░░░░░░░ 11%</div>
+Stat         Value
+Universe       100
+Average      -8.29
+P25         -13.28
+P75          -5.27
+Positive %      11</div>
             </div>
           </div>
         </article>
@@ -1359,23 +1338,20 @@ P25 / P75  -13.28 / -5.27
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Lists <strong>every active target position</strong> split cleanly into LONGS and SHORTS, rounded to Binance Futures lot steps &amp; minimum notionals (using a 6-hour TTL exchange-rules cache, retrying failures after 60s). Uses strict 33-column display-width-aligned tables (even for CJK coins like <code>币安人生</code>) showing absolute <code>$k</code>, compact <code>Qty</code>, breakout strength <code>Str</code>, XS percentile <code>Rk</code>, and full-history standalone <code>SR</code>. Sends a composition bar chart of the 30 largest targets (plus exposure history chart if a lookback is given) and inline buttons to toggle <code>USD</code>/<code>Share</code> or jump to Rebalance, Sleeves, Conflicts, or Diversification.</p>
+              <p>Shows the 12 largest targets per side, with percentages or thousands of dollars, rounded quantities, breakout strength and standalone Sharpe. Expand the remaining rows or tap Show all in fallback mode. Rich tables preserve names such as <code>币安人生</code>. ASCII tables use short identifiers. A lookback adds exposure history to the composition chart.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Your master target-book sheet — inspect the complete long/short lineup, verify TS vs XS gross/net exposure, and grab exchange-rounded sizes in one glance.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (≤33 cols)</span><span>~20 ms warm</span></div>Portfolio · $100,000
-Target L 59.7% · S 88.8%
-Gross 148.5% · Net -29.1%
-TS G/N 31.9% / -29.1% · XS G 135.6%
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~20 ms warm</span></div>36 longs, 64 shorts · 148.5% gross · -29.1% net
+Strategy A · 31 Dec · TS 31.9% · XS 135.6%
 
-LONGS 36 | $59.71k
-Coin       $k   Qty   Str Rk   SR
-─────────────────────────────────
-JST      5.27 30.2k +13.7 97 +3.2
-币安人生 3.54 6.08k  +5.7 97 +0.8
-ETH      1.52  0.94  -4.1 79 +0.5</div>
+Longs (36)
+Coin       %   Qty   Str   SR
+JST     5.27 30.2k +13.7 3.20
+币安人生 3.54 6.08k  +5.7 0.80
+ETH     1.52  0.94  -4.1 0.52</div>
             </div>
           </div>
         </article>
@@ -1395,20 +1371,19 @@ ETH      1.52  0.94  -4.1 79 +0.5</div>
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Computes the exact trade list from the model's <strong>drift-adjusted held weights</strong> to today's buffered targets, respecting Binance lot sizes and minimum notionals. Displays top-line one-way turnover (% and $), estimated taker fee + 5 bps slippage ($ and bps of capital), and the exact count and notional of trades <strong>suppressed by the 10% final buffer</strong>. Classifies every executable trade as <code>OPEN</code>, <code>CLOSE</code>, <code>FLIP</code>, <code>REDUCE</code>, or <code>INCREASE</code> in clean 2-line mobile cards.</p>
+              <p>Compares drift-adjusted model holdings with buffered targets using Binance lot and minimum notional rules. The largest absolute dollar trade appears first. The summary shows turnover, skipped trades and estimated fees plus slippage in dollars and basis points of capital.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Your daily execution blotter before placing trades at <code>01:00 UTC</code> — and direct proof of how much cost the 10% buffer saved you today.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~18 ms warm</span></div>Rebalance · $100,000 · read-only
-One-way turnover    12.48% · $12,478
-Fee + slippage      $12 · 1.25 bps
-10% buffer skipped  31 · $2,127
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~18 ms warm</span></div>66 trades · $12.5k turnover · 31 skipped
+Strategy A · 31 Dec · est. cost $12 (1.25 bps)
 
-▸ 66 TRADES · HELD → TARGET
-🟢 PRL  REDUCE
-   Trade $ +1,420 · Qty +12.4k · Tgt -0.85%</div>
+Coin    Act Trade$ Tgt%
+PRL  REDUCE  +1420 -0.9
+
+01:00 UTC · 10% buffer · read-only model trades</div>
             </div>
           </div>
         </article>
@@ -1429,20 +1404,19 @@ Fee + slippage      $12 · 1.25 bps
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Fetches your live open Binance USD-M futures positions (netting both legs if hedge mode is active), converts each signed notional to actual portfolio weight on the model sizing base, and compares it side-by-side against Strategy A's target weight: showing <code>Actual / Target</code>, exact weight &amp; dollar discrepancy (<code>Δ wt / Δ $</code>), TS and XS sleeve directions, directional alignment (<code>YES/NO</code>), and standalone SR. Also flags open Binance positions not covered by the model universe. Automatically blocked in non-private chats unless explicitly allowlisted.</p>
+              <p>Compares net Binance futures positions with the model on its sizing capital. Alignment compares signs. <strong>Trade = Model − Acct</strong> in percentage points. A positive value means buy and a negative value means sell. Expand details for TS and XS signals and unsupported positions. Account access requires a private chat or explicit allowlisting.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Reconcile your real exchange book against the model — spot under-sized winners, stale positions pointing the wrong way, or drift gaps that need trimming.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (Live Account)</span><span>Binance REST</span></div>Binance · account vs model
-▎ Actual − model target on $100,000 base.
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>Binance REST</span></div>All 1 positions aligned with the model
+Strategy A · 31 Dec
 
-🟢 ETH · LONG · $1,000
-Actual / Target  +1.00% / +1.52%
-Δ wt / Δ $       -0.52% / -$519
-TS / XS          SHORT / LONG
-Aligned / SR     YES / +0.52</div>
+%   Acct Model Trade
+ETH +1.0  +1.5  +0.5
+
+01:00 UTC · $100k sizing</div>
             </div>
           </div>
         </article>
@@ -1463,20 +1437,19 @@ Aligned / SR     YES / +0.52</div>
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Reports current Long/Short/Gross/Net target exposure, compares <strong>ex-ante (forecast) volatility</strong> against <strong>60-day realized volatility</strong>, calculates rolling <strong>60-day BTC beta</strong>, breaks down gross &amp; net exposure across sectors (<code>L1, ETH Beta, SOL Beta, Meme, Other</code>), lists the top 8 coins by portfolio variance risk share, and sends an exposure history chart over <code>[lookback]</code>. When triggered via a ticker's <code>Risk</code> button, prepends that specific coin's target, annual vol, and realized risk share.</p>
+              <p>Reports current Long/Short/Gross/Net target exposure, compares <strong>ex-ante (forecast) volatility</strong> against <strong>60-day realized volatility</strong>, calculates rolling <strong>60-day BTC beta</strong>, breaks down gross &amp; net exposure across sectors (<code>L1, ETH Beta, SOL Beta, Meme, Other</code>), lists the top 8 coins by portfolio variance risk share, and sends an exposure history chart over <code>[lookback]</code>.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Monitor whether realized vol is running hot or cold vs your 25% target, check hidden BTC directional beta, and spot sector or single-coin risk crowding before it hurts.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Exposure Chart</span><span>~8 ms warm</span></div>Risk · 1y
-Long 59.7% · Short 88.8%
-Gross 148.5% · Net -29.1%
-Ex-ante vol       24.8%
-Realized vol 60d  27.4%
-BTC beta 60d      -0.21
-▸ SECTOR CONCENTRATION (≤34 col table)
-▸ TOP RISK CONTRIBUTORS (Top 8)</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~8 ms warm</span></div>24.8% forecast vol vs 27.4% realized · -0.21 BTC beta
+Strategy A · 31 Dec · 60d realized
+
+Sector exposure now (%)
+Top risk shares · 1y (%)
+
+Long 59.7% · Short 88.8% · Gross 148.5% · Net -29.1%</div>
             </div>
           </div>
         </article>
@@ -1503,14 +1476,15 @@ BTC beta 60d      -0.21
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 2-Panel Chart</span><span>~6 ms warm</span></div>Diversification · 1y
-▸ ANNUALIZED VOLATILITY
-TS / XS                  20.1% / 17.7%
-Netted                   30.6%
-Diversification benefit  19.0%
-TS/XS corr · 60d         +0.37
-▸ EFFECTIVE BETS · N_EFF
-Weight 54.2  ·  Risk 28.6</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~6 ms warm</span></div>Combining TS and XS cuts vol by 19% · 28.6 risk bets
+
+Metric                   Value
+TS vol %                  20.1
+XS vol %                  17.7
+Netted vol %              30.6
+Vol cut %                 19.0
+60d TS/XS corr            0.37
+Weight / Risk bets 54.2 / 28.6</div>
             </div>
           </div>
         </article>
@@ -1537,16 +1511,13 @@ Weight 54.2  ·  Risk 28.6</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Sleeve Chart</span><span>~10 ms warm</span></div>Sleeves · all
-Rolling TS/XS · 60d      +0.37
-Diversification benefit  19.0%
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~10 ms warm</span></div>XS leads at 1.41 Sharpe · combining cuts vol by 19%
+Strategy A · 31 Dec · all
 
-TS Directional · gross
-Return +165.0% · SR +0.76 · DD -22.9%
-XS Continuous Demeaned · gross
-Return +455.3% · SR +1.41 · DD -25.5%
-Netted Two-Sleeve Total
-Return +991.2% · SR +1.22 · DD -38.6%</div>
+Book   Ret%   SR   DD% Vol%
+TS      165 0.76 -22.9 20.1
+XS      455 1.41 -25.5 17.7
+Netted  991 1.22 -38.6 30.6</div>
             </div>
           </div>
         </article>
@@ -1567,21 +1538,17 @@ Return +991.2% · SR +1.22 · DD -38.6%</div>
           <div class="cmd-body">
             <div>
               <div class="cmd-section-label">How it works</div>
-              <p>Reports the 5 canonical hindsight-selected BTC crosses (<code>ETHBTC, SOLBTC, XRPBTC, HYPEBTC, ZECBTC</code>) using Strategy 28 volatility-ratio hedging (<code>R_t = vol_alt / vol_BTC</code>), blended vol sizing, and 10% buffer at <code>MOMO_PAIRS_TARGET_VOL</code> (default 10%). Shows each pair's forecast, <code>R_t</code>, standalone SR, Alt &amp; BTC hedge leg weights/$k, cumulative return, Max DD, <strong>hedge volatility reduction %</strong>, <strong>concentration share</strong> (tagging the largest share), Net BTC total counted once, and a 2-panel cumulative return &amp; concentration chart.</p>
+              <p>Reports the 5 canonical hindsight-selected BTC crosses (<code>ETHBTC, SOLBTC, XRPBTC, HYPEBTC, ZECBTC</code>) using Strategy 28 volatility-ratio hedging (<code>R_t = vol_alt / vol_BTC</code>), blended vol sizing, and 10% buffer at <code>MOMO_PAIRS_TARGET_VOL</code> (default 10%). The first table ranks pairs by share of gross exposure. The second shows returns, drawdown and Sharpe before costs, plus hedge volatility reduction. Expand details for the combined BTC hedge and concentration warning.</p>
               <div class="cmd-why">
                 <strong>Why you'd use it:</strong> Monitor the isolated BTC pairs sidecar separately without polluting your primary portfolio — checking both whether the BTC hedge is actually cutting spread vol and how concentrated the sleeve is in any one cross.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + Pairs Chart</span><span>~6 ms warm</span></div>Isolated BTC crosses (2026-12-31)
-▎ Strategy 28 · Rₜ = alt vol / BTC vol
-▎ 5 hindsight-selected BTC crosses.
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~6 ms warm</span></div>5 isolated BTC crosses · ETHBTC is 26.6% of book
+Strategy 28 · separate from primary portfolio · 31 Dec
 
-ETHBTC  [Highest share]
-Forecast +7.25 · Rₜ 0.99 · SR +0.07
-Alt +8.85% / +$8.85k · BTC -8.79%
-Ret +1.5% · DD -11.8% · Hedge red. 40.8%
-Share 26.6%  |  Net BTC total -4.0%</div>
+Pair   Alt% BTC% Share  Fct
+ETHBTC +8.9 -8.8  26.6 +7.2</div>
             </div>
           </div>
         </article>
@@ -1615,26 +1582,20 @@ Share 26.6%  |  Net BTC total -4.0%</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + P&amp;L Bar Chart</span><span>~7 ms warm</span></div>Attribution · drawdown · 1y
-▎ Max drawdown: 2026-06-14 → 2026-08-29
-▎ Loss -23.6% (n=77)
-▸ STRATEGY CONTRIBUTION
-TS gross   -11.2% · -$11,200
-XS gross   -10.1% · -$10,100
-Costs/Fund -2.3%
-▸ WORST COINS
-🔴 COIN_X · -1.82% · -$1.82k
-   Risk 8.4% · Avg |wt| 2.10% · Cost -0.14%</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~7 ms warm</span></div>Max drawdown -23.6% · 14 Jun to 29 Aug
+
+Coin   P&amp;L% Risk%   Cost SR
+COIN_X -1.82   8.4  0.140  -</div>
             </div>
           </div>
         </article>
 
         <!-- 19. /performance -->
-        <article class="cmd-card" id="cmd-performance" data-cat="performance" data-keywords="performance returns sharpe max drawdown volatility benchmark btc eth correlation beta relative wealth">
+        <article class="cmd-card" id="cmd-performance" data-cat="performance" data-keywords="perf performance returns sharpe max drawdown volatility benchmark btc eth correlation beta relative wealth">
           <div class="cmd-head">
             <div>
               <div class="cmd-syntax">/performance [lookback] [ASSET]</div>
-              <div class="cmd-aliases">Bare: <code>performance 1y</code>, <code>performance 1y BTC</code> · Default: <code>1y</code></div>
+              <div class="cmd-aliases">Alias <code>/perf</code> · Try <code>perf 1y BTC</code> · Default: <code>1y</code></div>
             </div>
             <div class="cmd-meta">
               <span class="badge b-purple">Performance</span>
@@ -1651,13 +1612,14 @@ Costs/Fund -2.3%
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 3 Charts</span><span>~6 ms warm</span></div>Performance · 1y
-▸ NETTED PORTFOLIO
-Return +32.5% · Sharpe +1.05
-Max DD -23.7% · Ann vol 30.8%
-▸ BTC (2026-01-01 → 2026-12-31)
-Return -12.4% · Sharpe -0.18 · DD -41.2%
-Excess +44.9% · Corr +0.08 · Beta +0.05</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~6 ms warm</span></div>Beat BTC by +44.9% over 1y
+1 Jan 26 to 31 Dec 26 · corr 0.08 · beta 0.05
+
+Book   Ret%    SR   DD% Vol%
+Model  32.5  1.05 -23.7 30.8
+BTC   -12.4 -0.18 -41.2    -
+
+01:00 UTC aligned · after costs</div>
             </div>
           </div>
         </article>
@@ -1684,15 +1646,14 @@ Excess +44.9% · Corr +0.08 · Beta +0.05</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview + 2 Charts</span><span>~7 ms warm</span></div>Market regime · 90d
-▎ Bearish / Narrow / High Dispersion
-▎ Observational only · never changes sizing.
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~7 ms warm</span></div>Bearish, narrow, high dispersion
+Observational only · 31 Dec · never changes weights
 
-Direction -8.29   ▓░░░░░░░ 14%
-Breadth   11.0%   ▓░░░░░░░ 11%
-Dispersion 8.01   ▓▓▓▓▓▓░░ 78%
-Correlation +0.53 ▓▓▓▓▓░░░ 64%
-▸ FULL HISTORY · PRIOR REGIME (n days)</div>
+Metric     Now Pct
+Direction -8.3  14
+Breadth%  11.0  11
+Dispersion 8.0  78
+Corr 30d  0.53  64</div>
             </div>
           </div>
         </article>
@@ -1718,17 +1679,16 @@ Correlation +0.53 ▓▓▓▓▓░░░ 64%
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~3.5 ms warm</span></div>Strategy A · 2026-12-31
-Model carver_v4_bo_two_cont_ex_fast5
-Config 0e6f40858ae684e9e218 · 3.0× · 10% buf
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~3.5 ms warm</span></div>Strategy A · 25% vol target · 3x cap · 0.86 full Sharpe
+TS 20-320d breakouts + XS demeaned · 10% buffer
 
-▸ DISJOINT RESEARCH PERIODS
-Design 2022–2024       n=1096 · SR +0.516
-OOS Confirmation 2025  n=365  · SR +1.635
-OOS Holdout 2026       n=365  · SR +1.053
-Forward Live           n=0    · SR n/a
-▸ AGGREGATE ONLY
-Full 2022–present      n=1826 · SR +0.855</div>
+Period       Days   SR   DD%
+Design 22-24 1096 0.52     -
+OOS 2025      365 1.64     -
+OOS 2026      365 1.05     -
+Full 22+     1826 0.86 -38.6
+
+Full 22+ aggregates all samples</div>
             </div>
           </div>
         </article>
@@ -1755,13 +1715,15 @@ Full 2022–present      n=1826 · SR +0.855</div>
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~3.6 ms warm</span></div>Forward Live  [tracking]
-Post-freeze model returns
-Config         0e6f40858ae684e9e218
-Frozen         2026-12-31
-Settled days   0
-Cumulative ret —  ·  Sharpe n/a
-▸ DISJOINT RESEARCH PERIODS ...</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~3.6 ms warm</span></div>Frozen 31 Dec · awaiting first settled forward day
+Strategy A · 31 Dec
+
+Period       Days   SR DD%
+Design 22-24 1096 0.52   -
+OOS 2025      365 1.64   -
+OOS 2026      365 1.05   -
+
+Config 0e6f40858ae684e9e218 · frozen 2026-12-31 · after costs</div>
             </div>
           </div>
         </article>
@@ -1788,24 +1750,22 @@ Cumulative ret —  ·  Sharpe n/a
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview</span><span>~4 ms warm</span></div>XS · relative strength
-Subtract the universe average to compare
-peers. A falling coin can still be
-stronger than its peers and reverse.
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~4 ms warm</span></div>XS can favor a falling coin when peers fall faster
+Snapshot example · 31 Dec
 
-▎ Snapshot example · 2026-12-31
-▎ TRX · TS -1.6 · Mean -8.29
-▎ XS +4.70% · Target +4.24%</div>
+Subtract the universe average from the trend forecast.
+TRX · TS -1.6 · Mean -8.29
+XS +4.70% · Target +4.24%</div>
             </div>
           </div>
         </article>
 
-        <!-- 24. /execution, /health, /manual /help -->
-        <article class="cmd-card" id="cmd-ops" data-cat="ops" data-keywords="execution telemetry slippage overnight drift benchmark shortfall sqlite adv tier health fresh stale coverage manual help">
+        <!-- 24. /execution, /health, /refresh, /manual /help -->
+        <article class="cmd-card" id="cmd-ops" data-cat="ops" data-keywords="execution telemetry slippage overnight drift benchmark shortfall sqlite adv tier health refresh auto-refresh fresh stale coverage manual help">
           <div class="cmd-head">
             <div>
-              <div class="cmd-syntax">/execution &nbsp;|&nbsp; /health &nbsp;|&nbsp; /help (/manual)</div>
-              <div class="cmd-aliases">Operations &amp; telemetry suite · 100% read-only</div>
+              <div class="cmd-syntax">/execution &nbsp;|&nbsp; /health &nbsp;|&nbsp; /refresh &nbsp;|&nbsp; /help (/manual)</div>
+              <div class="cmd-aliases">Operations &amp; telemetry · /refresh updates data in private chat</div>
             </div>
             <div class="cmd-meta">
               <span class="badge b-teal">Daily &amp; Ops</span>
@@ -1817,22 +1777,24 @@ stronger than its peers and reverse.
             <div>
               <div class="cmd-section-label">How they work</div>
               <p>• <strong><code>/execution</code>:</strong> Opens <code>execution_telemetry.sqlite</code> strictly read-only (never creates or migrates the DB) and prints mean, median, and p95 basis points overall and by ADV liquidity tier (positive = adverse). Explicitly separates <strong><code>00:00 → 01:00 UTC</code> overnight market drift</strong> from <strong><code>01:00 UTC → submit</code> drift</strong> and <strong><code>01:00 UTC → fill</code> shortfall</strong>, alongside legacy midnight metrics.</p>
-              <p>• <strong><code>/health</code>:</strong> Verifies FRESH/STALE status, data cutoff, generation timestamp, universe date (<code>universe_as_of</code>), exact <code>01:00 UTC</code> open coverage %, daily fallback count, missing final opens, and whether returns are <code>settled</code> or <code>pending</code> (between 00:00 and 01:05 UTC).</p>
-              <p>• <strong><code>/help</code> / <code>/manual</code>:</strong> 5-section in-chat directory (Signals, Portfolio, Performance, Research, Operations) with quick navigation buttons.</p>
+              <p>• <strong><code>/health</code>:</strong> Shows cutoff, open coverage, settlement and the next scheduled refresh. Errors appear only while unresolved.</p>
+              <p>• <strong><code>/refresh</code></strong> starts one immediate update in an authorized private chat. The bot acknowledges the request and sends the result when it finishes. If another update is running, you’ll see its trigger and start time. Stale and pending health reports also offer a Refresh button.</p>
+              <p>• <strong><code>/help</code> / <code>/manual</code>:</strong> 5-section in-chat directory (Daily, Explain, Portfolio, Performance, Research) with quick navigation buttons.</p>
               <div class="cmd-why">
-                <strong>Why you'd use them:</strong> Check <code>/health</code> after <code>01:05 UTC</code> to verify clean data settlement, audit real trading friction vs the 5 bps backtest assumption on <code>/execution</code>, and pull up <code>/help</code> anytime as a quick reminder.
+                <strong>Why you'd use them:</strong> Check <code>/health</code> after the <code>01:06 UTC</code> update to verify clean data settlement, audit real trading friction vs the 5 bps backtest assumption on <code>/execution</code>, and pull up <code>/help</code> anytime as a quick reminder.
               </div>
             </div>
             <div>
-              <div class="tg-mock"><div class="tg-mock-label"><span>Telegram Preview (/health)</span><span>~4 ms warm</span></div>Snapshot health  [FRESH]
-Cutoff            2026-12-31
-Universe          100 · 2026-10-04
-Config            0e6f40858ae684e9e218
-Refresh fallback  no
-▸ 01:00 UTC COVERAGE
-Exact             99.9% · 125276/125379
-Daily fallback    103 · Missing final 0
-Final open complete · returns settled</div>
+              <div class="tg-mock"><div class="tg-mock-label"><span>Example excerpt</span><span>~4 ms warm</span></div>Cutoff 31 Dec · 01:00 UTC settled · 99.9% exact
+Strategy A · 31 Dec
+
+Check                       Value
+Cutoff                 2026-12-31
+Exact 01:00 %                99.9
+Fallback days                 103
+Universe                      100
+Config       0e6f40858ae684e9e218
+Next refresh            00:03 UTC</div>
             </div>
           </div>
         </article>
@@ -1842,32 +1804,23 @@ Final open complete · returns settled</div>
 
     <!-- SECTION 6: INTERACTIVE BUTTONS -->
     <section id="keyboards">
-      <h2>6. Interactive Telegram Keyboards</h2>
-      <p>
-        Instead of re-typing ticker names and flags on mobile, the bot attaches <strong>6 context-aware inline keyboards</strong> directly under messages. A checkmark (<code>✓</code>) highlights your current view, and a 2-second deduplication window prevents accidental double-taps from spamming replies.
-      </p>
-
+      <h2>6. Interactive Telegram keyboards</h2>
+      <p>Native Bot API 10.1+ Rich Messages use expandable tables and details. If Telegram rejects rich delivery, the bot automatically sends ASCII monospace tables up to 34 columns wide. Set <code>MOMO_TELEGRAM_RICH_MESSAGES=false</code> to force this fallback.</p>
+      <p>Styled keyboards have up to four buttons, with at most one primary action. A two-second window filters duplicate taps. Counts reflect the snapshot used to generate the report.</p>
       <div class="grid-2">
         <div class="card">
-          <h4>Ticker Action Keyboard (8 Buttons)</h4>
-          <p>Attached to <code>/why</code>, <code>/speeds</code>, <code>/bc</code>, <code>/mc</code>, <code>/elig &lt;TICKER&gt;</code>, <code>/attr &lt;TICKER&gt;</code>, <code>/replay</code>, and benchmarked <code>/performance</code>:</p>
+          <h4>Daily briefing</h4>
           <div class="tg-kb">
-            <div class="tg-btn active">✓ Why this position?</div>
-            <div class="tg-btn">Forecast speeds</div>
-            <div class="tg-btn">Performance</div>
-            <div class="tg-btn">Contribution</div>
-            <div class="tg-btn">Cost eligibility</div>
-            <div class="tg-btn">Risk</div>
-            <div class="tg-btn">Historical replay</div>
-            <div class="tg-btn">View chart</div>
+            <div class="tg-btn active">Rebalance 66</div>
+            <div class="tg-btn">Conflicts 36</div>
+            <div class="tg-btn">Portfolio</div>
+            <div class="tg-btn">Perf 1y</div>
           </div>
         </div>
         <div class="card">
-          <h4>Context Navigation Keyboards (5 Menus)</h4>
-          <p>• <strong><code>/today</code> keyboard:</strong> Portfolio · Rebalance · Sleeves · Regime · Conflicts · Attribution 30d · Forward · Help</p>
-          <p>• <strong><code>/portfolio</code> keyboard:</strong> Toggle <code>USD</code> / <code>Share</code> · Rebalance · Sleeves · Conflicts · Diversification</p>
-          <p>• <strong><code>/attribution</code> keyboard:</strong> Switches seamlessly between <code>Tickers</code>, <code>Sectors</code>, <code>Strategy</code>, and <code>Drawdown</code> while preserving your chosen lookback window.</p>
-          <p>• <strong><code>/help</code> &amp; <code>/learn</code> keyboards:</strong> One-tap jumps to Today Briefing, Regime, Conflicts, and every Strategy A lesson topic.</p>
+          <h4>Explore a report</h4>
+          <p>Tap <strong>Show all</strong> for paginated portfolio, rebalance or conflict rows. The portfolio toggle switches between percentages and USD.</p>
+          <p>From <code>/why ETH</code>, open Speeds, Chart, Replay or Contrib. Attribution keeps the selected lookback when changing views.</p>
         </div>
       </div>
     </section>
@@ -1899,7 +1852,7 @@ Final open complete · returns settled</div>
             <tr><td><code>/sleeves</code></td><td>1 · Cumulative Sleeve Growth + Rolling 60d Corr</td><td>Compare TS, XS, Netted Total, and Pairs equity curves side-by-side over any window.</td></tr>
             <tr><td><code>/pairs</code></td><td>1 · 5-Pair Cumulative Return + Concentration Bars</td><td>Inspect which BTC cross is driving sidecar P&amp;L and highlight ZEC/top concentration share.</td></tr>
             <tr><td><code>/attribution</code></td><td>1 · Dynamic P&amp;L Waterfall / Bar / Curve</td><td>Top winners vs losers (summary/ticker/drawdown), sector bars, strategy waterfall, or single-coin cumulative curve.</td></tr>
-            <tr><td><code>/performance</code></td><td>2 (+1 w/ Asset) · Equity, Drawdown, Relative Wealth</td><td>Compare net compounded growth, underwater depth, and Strategy A / Benchmark outperformance ratio.</td></tr>
+            <tr><td><code>/performance</code>, <code>/perf</code></td><td>2 (+1 w/ Asset) · Equity, Drawdown, Relative Wealth</td><td>Compare net compounded growth, underwater depth, and Strategy A / Benchmark outperformance ratio.</td></tr>
             <tr><td><code>/regime</code></td><td>2 · 5-Dim Timeline + Historical Sharpe by Regime</td><td>See current direction/breadth/dispersion/correlation regime and how TS vs XS historically behaved in each bucket.</td></tr>
             <tr><td><code>/distribution</code></td><td>1 · Universe Spaghetti Paths + P25 / P75 / Mean</td><td>Visualize market-wide breakout breadth and cross-sectional spread compression/expansion.</td></tr>
             <tr><td><code>/changes</code></td><td>1 · Largest Target Weight Deltas</td><td>Immediate visual ranking of the biggest additions (teal) and cuts (coral) over the lookback.</td></tr>
@@ -1922,8 +1875,9 @@ Final open complete · returns settled</div>
           <p>Daily TS and XS gross returns sum exactly to daily primary gross return (<code>sleeve_ts_return + sleeve_xs_return = gross_return</code>). Over multi-month windows, however, separately compounded TS and XS curves will not add up to the compounded Netted Total because of compounding cross-terms plus fees, slippage, and funding.</p>
         </div>
         <div class="card">
-          <h4><code>00:00–01:05 UTC</code> Pending Window</h4>
-          <p>After daily close (<code>00:00 UTC</code>) and before the <code>01:00 UTC</code> execution open settles (<code>~01:05 UTC</code>), <code>incomplete_final_open</code> is <code>true</code>: target weights are already usable with provisional close proxies, while the final day's realized return stays <code>n/a</code> until the post-<code>01:05 UTC</code> refresh completes.</p>
+          <h4>Daily Strategy A updates</h4>
+          <p>At <strong>00:03 UTC (08:03 SGT)</strong> the bot pulls the completed daily candle and funding to prepare provisional targets before the 01:00 UTC open. The final return remains pending until the open settles at 01:05 UTC and the <strong>01:06 UTC (09:06 SGT)</strong> update completes. Confirm the cutoff and settlement in <code>/health</code>.</p>
+          <p>Startup checks catch up missing, stale or overdue pending data. Automatic failures retry twice at five-minute intervals. Manual <code>/refresh</code> requests try once.</p>
         </div>
         <div class="card">
           <h4>Disjoint Research vs Full Aggregate</h4>
@@ -1966,7 +1920,11 @@ Final open complete · returns settled</div>
             <tr><td><code>MOMO_PAIRS_TARGET_VOL</code></td><td><code>0.10</code></td><td>Separate volatility target for the 5 isolated BTC crosses sidecar.</td></tr>
             <tr><td><code>MOMO_CONFIG_FROZEN_AT</code></td><td><em>auto</em></td><td>Optional ISO date (<code>YYYY-MM-DD</code>) pinning forward-live start; auto-persisted in <code>forward_tracking.json</code>.</td></tr>
             <tr><td><code>MOMO_TELEGRAM_ALLOWED_USER_IDS</code></td><td><em>unset</em></td><td><strong>Recommended:</strong> Comma-separated Telegram numeric user IDs to strictly lock down all commands &amp; callbacks.</td></tr>
-            <tr><td><code>MOMO_TELEGRAM_ALLOWED_CHAT_IDS</code></td><td><em>unset</em></td><td>Optional comma-separated Telegram chat IDs allowlist. Without allowlists, Binance account commands still reject non-private chats.</td></tr>
+            <tr><td><code>MOMO_TELEGRAM_ALLOWED_CHAT_IDS</code></td><td><em>unset</em></td><td>Optional comma-separated Telegram chat IDs allowlist. Without allowlists, Binance account commands still reject non-private chats. Refresh always requires private chat.</td></tr>
+            <tr><td><code>MOMO_AUTO_REFRESH_ENABLED</code></td><td>true</td><td>Run daily updates and the startup check while the bot is online.</td></tr>
+            <tr><td><code>MOMO_AUTO_REFRESH_TIMES_UTC</code></td><td>00:03,01:06</td><td>Comma-separated times in UTC, using HH:MM.</td></tr>
+            <tr><td><code>MOMO_AUTO_REFRESH_ON_STARTUP</code></td><td>true</td><td>Check for missed updates when the bot starts.</td></tr>
+            <tr><td><code>MOMO_AUTO_REFRESH_PUBLISH_DASHBOARD</code></td><td>false</td><td>Optional publication requires a private <code>MOMO_DASHBOARD_ENV_FILE</code>. Upload errors leave local results available.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1977,7 +1935,7 @@ Final open complete · returns settled</div>
           <pre><code># Start single-instance bot (guarded by mom_break_bot.lock)
 python -u mom_break_bot.py
 
-# Daily market input refresh + atomic snapshot rebuild
+# Standalone rebuild while other producers are idle
 python scripts/refresh_xsec20_snapshot.py
 
 # Monthly universe refresh (explicit opt-in)
@@ -1997,9 +1955,9 @@ python scripts/refresh_and_publish_dashboard.py \
       </div>
     </section>
 
-    <!-- SECTION 10: 49-COMMAND MATRIX -->
+    <!-- SECTION 10: 51-COMMAND MATRIX -->
     <section id="cheatsheet">
-      <h2>10. Complete 49-Command Cheat Sheet</h2>
+      <h2>10. Complete 51-Command Cheat Sheet</h2>
       <div class="table-wrap">
         <table>
           <thead>
@@ -2011,8 +1969,9 @@ python scripts/refresh_and_publish_dashboard.py \
             </tr>
           </thead>
           <tbody>
-            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/today</code></td><td>—</td><td>Daily executive briefing + 8 quick-action buttons</td></tr>
-            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/health</code></td><td>—</td><td>Freshness, cutoff, <code>01:00 UTC</code> coverage &amp; settlement status</td></tr>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/today</code></td><td>—</td><td>Daily briefing and four buttons</td></tr>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/health</code></td><td>—</td><td>Cutoff, open coverage, settlement and next refresh</td></tr>
+            <tr><td><span class="badge b-teal">Ops</span></td><td><code>/refresh</code></td><td>Private chat</td><td>Update Strategy A data and snapshot now</td></tr>
             <tr><td><span class="badge b-teal">Ops</span></td><td><code>/execution</code></td><td>—</td><td>Read-only <code>01:00 UTC</code> benchmark vs overnight drift &amp; slippage by ADV tier</td></tr>
             <tr><td><span class="badge b-teal">Ops</span></td><td><code>/help</code>, <code>/manual</code></td><td>—</td><td>5-section in-chat guide + navigation keyboard</td></tr>
             <tr><td><span class="badge b-gold">Explain</span></td><td><code>/why</code></td><td><code>&lt;TICKER&gt; [full]</code></td><td>TS + XS → Unbuffered → Buffer → Final Target bridge + chart</td></tr>
@@ -2039,7 +1998,7 @@ python scripts/refresh_and_publish_dashboard.py \
             <tr><td><span class="badge b-purple">Perf</span></td><td><code>/sleeves</code></td><td><code>[lb]</code></td><td>TS, XS, Netted Total &amp; Pairs exposure, Sharpe, DD &amp; correlation + chart</td></tr>
             <tr><td><span class="badge b-purple">Perf</span></td><td><code>/pairs</code>, <code>/breakout_pairs</code></td><td><code>[legacy]</code></td><td>5 isolated BTC crosses, Strategy 28 hedges, effectiveness &amp; chart</td></tr>
             <tr><td><span class="badge b-purple">Perf</span></td><td><code>/attribution</code>, <code>/attr</code></td><td><code>[mode|TICKER] [lb] [N]</code></td><td>Realized portfolio P&amp;L, cost, funding &amp; drawdown attribution + chart</td></tr>
-            <tr><td><span class="badge b-purple">Perf</span></td><td><code>/performance</code></td><td><code>[lb] [ASSET]</code></td><td>Net returns &amp; drawdown with optional <code>01:00 UTC</code> asset benchmark + charts</td></tr>
+            <tr><td><span class="badge b-purple">Perf</span></td><td><code>/performance</code>, <code>/perf</code></td><td><code>[lb] [ASSET]</code></td><td>Net returns &amp; drawdown with optional <code>01:00 UTC</code> asset benchmark + charts</td></tr>
             <tr><td><span class="badge b-gold">Research</span></td><td><code>/regime</code></td><td><code>[lb]</code></td><td>Observational 5-dim regime monitor &amp; historical sleeve buckets + 2 charts</td></tr>
             <tr><td><span class="badge b-gold">Research</span></td><td><code>/model</code></td><td>—</td><td>Plain-English spec, active settings &amp; disjoint research period Sharpes</td></tr>
             <tr><td><span class="badge b-gold">Research</span></td><td><code>/forward</code></td><td>—</td><td>Post-freeze live out-of-sample model tracker + equity chart (≥2d)</td></tr>
@@ -2050,7 +2009,7 @@ python scripts/refresh_and_publish_dashboard.py \
     </section>
 
     <footer>
-      <div>Strategy A · <code>carver_v4_bo_two_cont_ex_fast5</code> · Config <code>0e6f40858ae684e9e218</code> · Read-Only Telegram Documentation</div>
+      <div>Strategy A · <code>carver_v4_bo_two_cont_ex_fast5</code> · Config <code>0e6f40858ae684e9e218</code> · Telegram Documentation</div>
       <div>Repository: <code>momo_bot_local</code> · Companion Markdown: <a href="telegram_bot_manual.md">docs/telegram_bot_manual.md</a></div>
     </footer>
   </main>
@@ -2083,7 +2042,7 @@ python scripts/refresh_and_publish_dashboard.py \
         card.classList.toggle("hidden", !visible);
         if (visible) shown += 1;
       }
-      countEl.textContent = `Showing ${shown} of ${cards.length} command groups (49 registered commands)`;
+      countEl.textContent = `Showing ${shown} of ${cards.length} command groups (51 registered commands)`;
     }
 
     searchInput.addEventListener("input", applyFilters);

@@ -4,6 +4,7 @@ import asyncio
 import io
 import re
 import sqlite3
+from dataclasses import replace
 from functools import cached_property
 from threading import Lock
 from time import monotonic
@@ -15,7 +16,7 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 from telegram import InputMediaPhoto, Update
-from telegram.constants import ChatAction, ParseMode
+from telegram.constants import ChatAction
 from telegram.ext import ContextTypes
 
 import trading_bot as positions_api
@@ -24,7 +25,7 @@ from momo_bot.chart_theme import (
     execution_label,
     attribution_figure, conflicts_figure, diversification_figure, pairs_figure,
     regime_figure, render_figures_bytes, replay_figure, sleeves_figure,
-    speeds_figure, speeds_performance_figure, weight_bridge_labels, why_figure,
+    speeds_figure, speeds_performance_figure, why_figure,
     performance_figures,
     portfolio_figure,
     risk_figure,
@@ -32,14 +33,15 @@ from momo_bot.chart_theme import (
     ticker_figures,
 )
 from momo_bot.analytics import get_analytics
+from momo_bot.auto_refresh import get_refresh_manager
 from momo_bot import telegram_ui as ui
 from momo_bot.telegram_ui import (
-    callout, card_header, clean_coin, esc, fmt_money, fmt_num, fmt_pct, fmt_qty,
-    kv_lines, mobile_table, section_header, side_dot, ticker_keyboard,
+    ButtonSpec, DetailSection, Report, TableBlock, ascii_coin, clean_coin,
+    fmt_dollars, fmt_plain, fmt_qty, fmt_short_date, fmt_signed, send_report,
+    card_header, esc, fmt_num,
 )
 from momo_bot.config import settings
 from momo_bot.execution_telemetry import ExecutionTelemetryStore
-from momo_bot.research.carver_v4 import CANONICAL_HINDSIGHT_PAIRS
 from momo_bot.costs import BacktestCostConfig
 from momo_bot.exchanges.binance_futures import BinanceFuturesExchange
 from momo_bot.xsec20 import (
@@ -130,39 +132,82 @@ def result_count(args: Iterable[str], default: int = 10) -> int:
     return default
 
 
-def _strategy(m: dict) -> str:
-    execution = execution_label(m.get("execution_basis", EXECUTION_BASIS))
-    vol, cap = m.get("target_vol", TARGET_VOL), m.get("gross_cap", GROSS_CAP)
-    return f"Strategy A · {execution} · {100 * vol:g}% vol / {cap:g}× cap"
-
-
-def _base(m: dict) -> str:
-    return f"${m.get('portfolio_value', PORTFOLIO_VALUE):,.0f}"
-
-
 def _side(value):
     return "LONG" if value > 1e-10 else "SHORT" if value < -1e-10 else "FLAT"
 
 
 def _sr(value, decimals=2):
-    # Constant return series can leave a rounding residual in the standard
-    # deviation, producing a meaningless Sharpe of order 1e15.
-    if value is None or abs(value) > 1e12:
-        return "n/a"
-    return fmt_num(value, decimals=decimals).replace("—", "n/a")
+    # Constant series can produce absurd ratios from floating-point residuals.
+    return fmt_plain(None if value is None or abs(value) > 1e12 else value, decimals)
 
 
-def _points(value):
-    """Analytics fields ending in _pct are already scaled to percentage points."""
-    return fmt_pct(value / 100, signed=False)
+def _pct(value, decimals=1, *, signed=False):
+    """Convert a fractional weight or return to points for a percent column."""
+    return (fmt_signed if signed else fmt_plain)(None if value is None else value * 100, decimals)
+
+
+def _change(value, decimals=1):
+    return _pct(value, decimals, signed=True)
 
 
 def _last(series):
     return series.iloc[-1] if len(series) else np.nan
 
 
-def _title(snapshot, title, badge=None):
-    return card_header(title, _strategy(snapshot.manifest), badge)
+def _execution(snapshot):
+    return execution_label(snapshot.manifest.get("execution_basis", EXECUTION_BASIS))
+
+
+def _sizing(snapshot):
+    return f"{_execution(snapshot)} · {fmt_dollars(snapshot.manifest.get('portfolio_value', PORTFOLIO_VALUE))} sizing"
+
+
+def _stale(snapshot):
+    return snapshot.manifest.get("refresh_error") or get_xsec20_service().is_stale(snapshot)
+
+
+def _context(snapshot, *extra, label="Strategy A", date=None):
+    prefix = "STALE · " if _stale(snapshot) else ""
+    return prefix + " · ".join((label, fmt_short_date(date or snapshot.data_cutoff), *extra))
+
+
+def _primary(label, action, *args):
+    return ButtonSpec(label, action, args, style="primary")
+
+
+def _ticker_buttons(symbol, *, from_why=False):
+    first = (_primary("Speeds", "speeds", symbol) if from_why
+             else _primary(f"Why {clean_coin(symbol)}", "why", symbol))
+    second = ButtonSpec("Chart", "chart", (symbol,)) if from_why else ButtonSpec("Speeds", "speeds", (symbol,))
+    return first, second, ButtonSpec("Replay", "replay", (symbol,)), ButtonSpec("Contrib", "attr", (symbol,))
+
+
+def _coin_table(headers, rows, **options):
+    rows = tuple(rows)
+    return TableBlock(headers, tuple((clean_coin(s), *cells) for s, *cells in rows),
+                      ascii_rows=tuple((ascii_coin(s), *cells) for s, *cells in rows), **options)
+
+
+async def _notice(update, takeaway, context="", buttons=()):
+    await send_report(update, Report(takeaway, context, footer="Strategy A · read-only", buttons=buttons))
+
+
+async def _list_report(update, report, action, *, expanded=False):
+    """Keep a route to every row even when the rich message byte budget runs out."""
+    total = sum(len(t.rows) for t in report.tables)
+    if not expanded or not total:
+        button = ButtonSpec(f"Show all {total}", "all", action)
+        if total > 120 and "…and " in ui.render_rich_html(report):
+            report = replace(report, buttons=(*report.buttons, button))
+        await send_report(update, report, show_all_button=button)
+        return
+    # Bound both rich bytes and fallback characters and repeat the table headings.
+    for table in report.tables:
+        for start in range(0, len(table.rows), 90):
+            page = replace(table, rows=table.rows[start:start + 90], max_rows=1000,
+                           ascii_rows=table.ascii_rows[start:start + 90] if table.ascii_rows else None,
+                           highlight_cell=None if start else table.highlight_cell)
+            await send_report(update, replace(report, tables=(page,), details=()))
 
 
 async def _chat_action(update, action):
@@ -175,23 +220,9 @@ async def _chat_action(update, action):
             pass
 
 
-async def _snapshot(update, *, warn_stale=True):
+async def _snapshot(update):
     await _chat_action(update, ChatAction.TYPING)
-    service = get_xsec20_service()
-    snapshot = await asyncio.to_thread(service.get_snapshot)
-    if warn_stale and service.is_stale(snapshot):
-        await update.message.reply_text(f"⚠️ STALE · Latest stored snapshot from {snapshot.data_cutoff:%Y-%m-%d}.")
-    return snapshot
-
-
-async def _pages(update, pages, keyboard=None):
-    for i, page in enumerate(pages):
-        await update.message.reply_text(page, parse_mode=ParseMode.HTML,
-                                        reply_markup=keyboard if i == len(pages)-1 else None)
-
-
-async def _reply(update, header, blocks=(), keyboard=None):
-    await _pages(update, ui.paginate_html(header, blocks), keyboard)
+    return await asyncio.to_thread(get_xsec20_service().get_snapshot)
 
 
 async def _send_figures(update, figures, stem, *, cache_key=None):
@@ -234,14 +265,14 @@ async def _charts(update, snapshot, stem, build_figures):
 
 async def _ticker(update, args, usage):
     if not args:
-        await _reply(update, card_header("Choose a ticker", usage))
+        await _notice(update, "Choose a ticker", usage)
         return None, None
     snapshot = await _snapshot(update)
     symbol = normalize_symbol(args[0])
     try:
         snapshot.ticker(symbol)
     except KeyError:
-        await _reply(update, card_header("No breakout history", symbol[:40]))
+        await _notice(update, "No breakout history", symbol[:40])
         return None, None
     return snapshot, symbol
 
@@ -249,25 +280,26 @@ async def _ticker(update, args, usage):
 async def signals_command(update, context, *, sort_by, sector=None):
     snapshot = await _snapshot(update)
     period, days = parse_lookback(context.args, default="all")
-    latest = snapshot.latest
-    latest["standalone_sr"] = _standalone_sharpe(snapshot, days)
+    count = result_count(context.args)
+    latest = snapshot.latest.assign(standalone_sr=_standalone_sharpe(snapshot, days))
     if sector:
         latest = latest.loc[latest.index.isin(get_xsec20_service().sector_symbols(sector))]
     by_sr = sort_by == "sr"
     field = "standalone_sr" if by_sr else "rank"
     signal = latest.ts_forecast if by_sr else latest.xsec_signal
-    title = "Standalone breakout SR" if by_sr else "Relative strength · SR"
-    blocks = []
-    for sign, label in ((1, "Positive"), (-1, "Negative")):
+    label = "Breakout Sharpe" if by_sr else "Relative strength"
+    if sector:
+        label = f"{sector.replace('_', ' ').upper()} · {label}"
+    tables = []
+    for sign, caption in ((1, "Longs"), (-1, "Shorts")):
         frame = latest[signal * sign > 0].sort_values(field, ascending=not by_sr and sign < 0)
-        blocks.append(section_header(f"{label} {'trend' if by_sr else 'XS'}"))
-        blocks.extend(ui.card_list([
-            dict(symbol=symbol, target_weight=r.target_weight, secondary=_side(r.target_weight),
-                 details=[("TS", fmt_num(r.ts_forecast, decimals=1)), ("XS", _side(r.xsec_signal)),
-                          ("Rk", fmt_pct(r["rank"], False, 0)), ("SR", _sr(r.standalone_sr))])
-            for symbol, r in frame.head(result_count(context.args)).iterrows()
-        ]) or ["No matching signals."])
-    await _reply(update, _title(snapshot, f"{title} · {period}"), blocks)
+        tables.append(_coin_table(("Coin", "TS", "Rk%", "Tgt%", "SR"), (
+            (r.Index, fmt_signed(r.ts_forecast), _pct(r.rank, 0), _change(r.target_weight), _sr(r.standalone_sr))
+            for r in frame.head(count).itertuples()), caption=caption))
+    await send_report(update, Report(
+        f"{label} · top {count} ({period} SR)", _context(snapshot), tables=tuple(tables),
+        footer=f"SR standalone ({period}), display-only",
+        buttons=(_primary("Portfolio", "portfolio"), ButtonSpec("Conflicts", "conflicts"))))
 
 
 class _ReportingExchange(BinanceFuturesExchange):
@@ -344,7 +376,7 @@ def _portfolio_rows(active):
             allocation = abs(row.target_notional) / 1000
             rows.append((clean_coin(row.symbol), f"{allocation:.2f}" if allocation < 100 else fmt_qty(allocation),
                          fmt_qty(abs(row.quantity)), fmt_num(row.absolute_forecast, decimals=1),
-                         fmt_num(row.rank * 100, False, 0), _sr(row.standalone_sr, 1)))
+                         fmt_num(row.rank * 100, False, 0), fmt_num(row.standalone_sr, decimals=1)))
         yield title, rows
 
 
@@ -365,35 +397,39 @@ def _unit(args):
     return "usd" if "usd" in map(str.lower, args) else "share"
 
 
-async def portfolio_command(update, context):
-    snapshot = await _snapshot(update, warn_stale=False)
+async def portfolio_command(update, context, *, expanded=False):
+    snapshot = await _snapshot(update)
     unit = _unit(context.args)
-    latest = await _rounded_portfolio(snapshot)
-    w, ts, xs = latest.target_weight, latest.ts_weight, latest.xs_weight
-    badge = "STALE" if get_xsec20_service().is_stale(snapshot) else None
-    header = _title(snapshot, f"Portfolio · {_base(snapshot.manifest)}", badge)
-    header += (f"\nTarget L {w.clip(lower=0).sum():.1%} · S {-w.clip(upper=0).sum():.1%}"
-               f"\nGross {w.abs().sum():.1%} · Net {w.sum():+.1%}"
-               f"\nTS G/N {ts.abs().sum():.1%} / {ts.sum():+.1%}"
-               f"\nXS G/N {xs.abs().sum():.1%} / {xs.sum():+.1%}"
-               "\n<i>Absolute $k and Qty · Str −20…20\nRk percentile · SR standalone</i>")
-    if latest.step_size.isna().any():
-        header += "\n<i>Missing lot rules · estimates only</i>"
-    blocks = []
-    for title, rows in _portfolio_rows(latest[w.abs() > 1e-10]):
-        for i in range(0, max(1, len(rows)), 75):
-            group = rows[i:i+75]
-            table = mobile_table(["Coin", "$k", "Qty", "Str", "Rk", "SR"], group)
-            if "…" in table:
-                # A large value must never squeeze an eight-column ticker or
-                # drop digits. Switch to two aligned lines per position.
-                blocks.append(card_header(title))
-                for coin, amount, qty, strength, rank, sr in group:
-                    blocks.append(card_header(f"{coin} · {amount}k · Qty {qty}", f"Str {strength} · Rk {rank} · SR {sr}"))
-            else:
-                blocks.append(card_header(title) + "\n" + (table if rows else "No targets."))
-    await _reply(update, header, blocks, ui.portfolio_keyboard(unit))
     period, days = parse_lookback(context.args, default=None)
+    latest = await _rounded_portfolio(snapshot)
+    w = latest.target_weight
+    analytics = get_analytics(snapshot)
+    trade_count = analytics.rebalance_summary(latest)["trade_count"]
+    usd = unit == "usd"
+    tables = []
+    for sign, side in ((1, "Longs"), (-1, "Shorts")):
+        frame = latest[w * sign > 1e-10].sort_values("target_weight", key=abs, ascending=False)
+        tables.append(_coin_table(("Coin", "$k" if usd else "%", "Qty", "Str", "SR"), (
+            (r.symbol, fmt_plain(abs(r.target_notional) / 1000, 2) if usd else _pct(abs(r.target_weight), 2),
+             fmt_qty(abs(r.quantity)), fmt_signed(r.absolute_forecast), _sr(r.standalone_sr))
+            for r in frame.itertuples()), caption=f"{side} ({len(frame)})",
+            overflow_summary=f"All {len(frame)} {side.lower()}"))
+    gross, net = w.abs().sum(), w.sum()
+    totals = (f"{fmt_dollars(gross * analytics.base)} gross · {fmt_dollars(net * analytics.base, signed=True)} net"
+              if usd else f"{_pct(gross)}% gross · {_change(net)}% net")
+    toggle = "share" if usd else "usd"
+    report = Report(
+        f"{len(tables[0].rows)} longs, {len(tables[1].rows)} shorts · {totals}",
+        _context(snapshot, f"TS {latest.ts_weight.abs().sum():.1%}", f"XS {latest.xs_weight.abs().sum():.1%}"),
+        paragraphs=("Missing lot rules · quantities estimated",) if latest.step_size.isna().any() else (),
+        tables=tuple(tables), details=(DetailSection("Legend", (
+            "Str −20 to +20 breakout forecast. SR is standalone Sharpe, display-only.",)),),
+        footer=_sizing(snapshot), buttons=(
+            _primary("Show %" if usd else "Show USD", "portfolio", toggle, *([period] if period else [])),
+            ButtonSpec(f"Rebalance {trade_count}", "rebalance"), ButtonSpec("Sleeves", "sleeves")))
+    await _list_report(update, report, ("portfolio", unit), expanded=expanded)
+    if expanded:
+        return
 
     def build_figures():
         figures = [portfolio_figure(latest, unit=unit, manifest=snapshot.manifest)]
@@ -404,57 +440,67 @@ async def portfolio_command(update, context):
     await _charts(update, snapshot, f"portfolio_{unit}_{period}", build_figures)
 
 
-async def rebalance_command(update, context):
+async def rebalance_command(update, context, *, expanded=False):
     snapshot = await _snapshot(update)
-    data = get_analytics(snapshot).rebalance_summary(await _rounded_portfolio(snapshot))
-    m = snapshot.manifest
-    header = _title(snapshot, f"Rebalance · {_base(m)} · read-only")
-    if data["trades"].step_size.isna().any():
-        header += "\n<i>Missing lot rules · estimates only</i>"
-    buffer = m.get("final_buffer_frac", FINAL_BUFFER_FRAC)
-    blocks = [kv_lines([
-        ("One-way turnover", f"{data['turnover_pct']:.2f}% · {fmt_money(data['turnover_usd'])}"),
-        ("Fee + slippage", f"{fmt_money(data['cost_usd'])} · {data['cost_bps']:.2f} bps"),
-        (f"{buffer:.0%} buffer skipped", f"{data['suppressed_count']} · {fmt_money(data['suppressed_notional'])}"),
-    ]), section_header(f"{data['trade_count']} trades · held → target")]
-    trades = data["trades"]
+    analytics = get_analytics(snapshot)
+    d = analytics.rebalance_summary(await _rounded_portfolio(snapshot))
+    trades = d["trades"]
     held, target = trades.held_quantity, trades.quantity
     actions = np.select([held == 0, target == 0, held * target < 0, target.abs() < held.abs()],
                         ["OPEN", "CLOSE", "FLIP", "REDUCE"], default="INCREASE")
-    blocks.extend(ui.card_list([
-        dict(symbol=r.symbol, side=r.trade_quantity, primary=action, secondary="",
-             details=[("Trade $", fmt_num(r.trade_notional, decimals=0)), ("Qty", fmt_qty(r.trade_quantity)),
-                      ("Target", fmt_pct(r.target_weight, decimals=2))])
-        for r, action in zip(trades.itertuples(), actions)
-    ]))
-    await _reply(update, header, blocks)
+    n = len(trades)
+    table = _coin_table(("Coin", "Act", "Trade$", "Tgt%"), (
+        (r.symbol, action, fmt_signed(r.trade_notional, 0), _change(r.target_weight))
+        for r, action in zip(trades.itertuples(), actions)), highlight_cell=(0, 2) if n else None,
+        overflow_summary=f"All {n} trades")
+    buffer = snapshot.manifest.get("final_buffer_frac", FINAL_BUFFER_FRAC)
+    conflicts = analytics.conflicts()["total_conflicts"]
+    report = Report(
+        f"{n} trades · {fmt_dollars(d['turnover_usd'])} turnover · {d['suppressed_count']} skipped",
+        _context(snapshot, f"est. cost {fmt_dollars(d['cost_usd'])} ({fmt_plain(d['cost_bps'], 2)} bps)"),
+        paragraphs=("Missing lot rules · trades estimated",) if trades.step_size.isna().any() else (),
+        tables=(table,), footer=f"{_execution(snapshot)} · {buffer:.0%} buffer · read-only model trades",
+        buttons=(_primary("Account check", "account"), ButtonSpec("Portfolio", "portfolio"),
+                 ButtonSpec(f"Conflicts {conflicts}", "conflicts")))
+    await _list_report(update, report, ("rebalance",), expanded=expanded)
 
 
-def _speed_table(data):
-    return mobile_table(["Hor", "Fcast", "Dir", "Elig"], [
-        (f"{h['horizon']}d", fmt_num(h["forecast"]), h["direction"], "yes" if h["eligible"] else "no")
-        for h in data["horizons"]
-    ])
+def _gate(h):
+    return "ok" if h["eligible"] else "hist" if h["history_days"] < h["required_days"] else "cost"
 
 
-def _decision(data):
-    ts, xs, raw, delta, target = weight_bridge_labels(
-        data["ts_raw_weight"], data["xs_weight"], data["unbuffered_target_weight"], data["target_weight"])
-    return [
-        callout(data["explanation"], "⚠ Sleeve conflict" if data["conflict"] else "Why this target"),
-        section_header("Directional breakout · TS"),
-        kv_lines([("Forecast", fmt_num(data["ts_forecast"])), ("TS Raw", ts),
-                  ("TS incl. buffer", fmt_pct(data["ts_weight"], True, 2))]),
-        section_header("Relative strength · XS"),
-        kv_lines([("Universe mean", fmt_num(data["xs_universe_mean"])),
-                  ("Percentile", fmt_pct(data["xs_percentile"], False)),
-                  ("Weight", xs)]),
-        section_header("Combined position"),
-        kv_lines([("Unbuffered Sum", f"{ts} + ({xs}) = {raw}"),
-                  ("Buffer Δ", delta), ("Buffered Target", target),
-                  ("Drifted Held → target", f"{data['drifted_prior_weight']:+.2%} → {data['target_weight']:+.2%}"),
-                  ("Target USD", fmt_money(data["target_notional"], True))]),
-    ]
+def _speed_table(data, caption=None):
+    return TableBlock(("Hor", "Fcast", "Dir", "Gate"), tuple(
+        (f"{h['horizon']}d", fmt_signed(h["forecast"], 2), h["direction"], _gate(h))
+        for h in data["horizons"]), caption=caption)
+
+
+def _bridge(d, *, replay=False):
+    rows = [(name, _change(d[key], 2)) for name, key in (
+        ("TS raw", "ts_raw_weight"), ("XS" if replay else "XS relative", "xs_weight"),
+        ("Unbuffered", "unbuffered_target_weight"), ("Buffer", "buffer_delta"),
+        ("Final target", "target_weight"))]
+    if replay:
+        rows.extend((("Next-day %", _change(d["execution_return"], 2)),
+                     ("Contrib %", _change(d["portfolio_contribution"], 3))))
+    else:
+        rows.append(("Drifted held", _change(d["drifted_prior_weight"], 2)))
+    return TableBlock(("Step", "%"), tuple(rows), highlight_row=4)
+
+
+def _reason(d):
+    lead = d["dominant_sleeve"]
+    if d["buffer_suppressed"]:
+        return "inside the no-trade band"
+    if lead == "Flat":
+        return "no net exposure"
+    if lead == "Aligned":
+        return "TS and XS aligned"
+    if d["conflict"]:
+        if lead == "XS":
+            return "XS outweighs " + ("negative TS" if d["ts_forecast"] < 0 else "positive TS")
+        return "TS outweighs opposing XS"
+    return f"{lead} drives the target"
 
 
 async def why_command(update, context):
@@ -462,22 +508,16 @@ async def why_command(update, context):
     if not snapshot:
         return
     d = get_analytics(snapshot).why_ticker(symbol)
-    header = card_header(f"{side_dot(d['side'])} {d['coin']} · Strategy A · {d['side']}", str(d["date"].date()))
-    effect = "suppressed" if d["buffer_suppressed"] else "clipped" if abs(d["buffer_delta"]) > 1e-10 else "unchanged"
-    blocks = _decision(d) + [
-        kv_lines([("Inverse vol sizing", f"{fmt_pct(d['annual_vol'], False)} ann."),
-                  ("Buffer", effect),
-                  ("Gross cap", "binding" if d["gross_cap_binding"] else "room left")])]
-    if "full" in map(str.lower, context.args):
-        blocks.extend([section_header("Sizing breakdown"),
-                       kv_lines([("Price", fmt_num(d["price"], False, 6)),
-                                 ("XS signal", fmt_num(d["xs_signal"])),
-                                 ("Before buffer", fmt_pct(d["unbuffered_target_weight"], True, 2)),
-                                 ("Band half-width", fmt_pct(d["buffer_half_width"], False, 3)),
-                                 ("Dominant sleeve", d["dominant_sleeve"]),
-                                 ("Eligible", f"{d['eligible_horizons_count']}/5 · FDM {fmt_num(d['fdm'], False)}")]),
-                       _speed_table(d)])
-    await _reply(update, header, blocks, ticker_keyboard(symbol, active_tab="why"))
+    full = "full" in map(str.lower, context.args)
+    sizing = (f"FDM {fmt_plain(d['fdm'], 2)} · Universe mean {fmt_signed(d['xs_universe_mean'])} · "
+              f"XS percentile {_pct(d['xs_percentile'], 0)} · Band ±{_pct(d['buffer_half_width'], 3)}%")
+    cap = " · CAP BINDING" if d["gross_cap_binding"] else ""
+    await send_report(update, Report(
+        f"{clean_coin(symbol)} {d['side']} {_change(d['target_weight'])}% — {_reason(d)}",
+        _context(snapshot, f"{_pct(d['annual_vol'])}% ann. vol{cap}"),
+        tables=(_bridge(d), _speed_table(d, sizing)) if full else (_bridge(d),),
+        details=() if full else (DetailSection("5 breakout speeds & sizing", (sizing,), _speed_table(d)),),
+        footer=_sizing(snapshot), buttons=_ticker_buttons(symbol, from_why=True)))
     await _charts(update, snapshot, f"why_{symbol}", lambda: why_figure(d, manifest=snapshot.manifest))
 
 
@@ -487,16 +527,24 @@ async def speeds_command(update, context):
         snapshot = await _snapshot(update)
         period, days = parse_lookback(args[1:], default="all")
         data = await asyncio.to_thread(get_analytics(snapshot).speeds_performance, days)
-        blocks = [callout("Directional portfolios before XS and buffering. ΔSR compares all five speeds with "
-                          "the portfolio omitting that speed. Turnover and cost are annualized.")]
-        for h in data["horizons"]:
-            blocks.append(card_header(f"{h['horizon']}d · n={h['observations']}") + "\n" + kv_lines([
-                ("SR / Max DD", f"{_sr(h['standalone_sharpe'])} / {fmt_pct(h['max_drawdown'])}"),
-                ("Turn / cost", f"{fmt_num(h['annual_turnover'], False, 1)}× / {fmt_pct(h['cost_drag_ann'], False)}"),
-                ("Hold days", fmt_num(h["avg_holding_days"], False, 1)),
-                ("Leave-one-out ΔSR", _sr(h["marginal_sharpe_delta"])),
-            ]))
-        await _reply(update, _title(snapshot, f"Speed performance · {period}"), blocks)
+        speeds = data["horizons"]
+        best = max((i for i, h in enumerate(speeds) if _sr(h["standalone_sharpe"]) != ui.DASH_RICH),
+                   key=lambda i: speeds[i]["standalone_sharpe"], default=None)
+        lead = (f"{speeds[best]['horizon']}d leads at {_sr(speeds[best]['standalone_sharpe'])} Sharpe"
+                if best is not None else "No measurable standalone Sharpe")
+        table = TableBlock(("Hor", "SR", "DD%", "Turn", "dSR"), tuple(
+            (f"{h['horizon']}d", _sr(h["standalone_sharpe"]), _pct(h["max_drawdown"]),
+             fmt_plain(h["annual_turnover"]), fmt_signed(h["marginal_sharpe_delta"], 2))
+            for h in speeds), highlight_row=best)
+        costs = TableBlock(("Hor", "Hold days", "Cost%"), tuple(
+            (f"{h['horizon']}d", fmt_plain(h["avg_holding_days"]), _pct(h["cost_drag_ann"], 2))
+            for h in speeds))
+        await send_report(update, Report(
+            f"{lead} · {period} before XS", _context(snapshot), tables=(table,),
+            details=(DetailSection("Holding days & annual cost drag", (
+                "Turn is annual turnover. dSR measures the change in Sharpe from including that speed.",), costs),),
+            footer=f"Directional standalone · {period} · after costs",
+            buttons=(_primary("Sleeves", "sleeves", period), ButtonSpec("Eligibility", "elig"))))
         await _charts(update, snapshot, f"speeds_performance_{period}",
                       lambda: speeds_performance_figure(data, manifest=snapshot.manifest))
         return
@@ -504,41 +552,43 @@ async def speeds_command(update, context):
     if not snapshot:
         return
     period, days = parse_lookback(args[1:], default="120d")
-    data = get_analytics(snapshot).speeds_ticker(symbol, lookback_days=days)
-    flips = [f"{h['horizon']}d · {h['recent_flip_days']} days ago" for h in data["recent_changes"]]
-    blocks = [_speed_table(data), kv_lines([
-        ("FDM", fmt_num(data["fdm"], False)), ("Combined forecast", fmt_num(data["forecast"])),
-        ("Agreement", _points(data["agreement_pct"]))]),
-        section_header("Recent flips · 14d"), *(flips or ["None"])]
-    await _reply(update, _title(snapshot, f"{clean_coin(symbol)} · Speeds · {period}"), blocks,
-                 ticker_keyboard(symbol, active_tab="speeds"))
-    await _charts(update, snapshot, f"speeds_{symbol}_{period}", lambda: speeds_figure(data, manifest=snapshot.manifest))
+    d = get_analytics(snapshot).speeds_ticker(symbol, lookback_days=days)
+    flips = tuple(f"{h['horizon']}d · {h['recent_flip_days']}d ago" for h in d["recent_changes"])
+    coin = clean_coin(symbol)
+    agreement = (f"{fmt_plain(d['agreement_pct'], 0)}% aligned" if np.isfinite(d["agreement_pct"])
+                 else "no active speeds")
+    await send_report(update, Report(
+        f"{coin} {agreement} · combined {fmt_signed(d['forecast'])} (FDM {fmt_plain(d['fdm'], 2)})",
+        _context(snapshot, period), tables=(_speed_table(d),),
+        details=(DetailSection("Recent flips · 14d", flips),) if flips else (),
+        footer=f"{_execution(snapshot)} · eligible speeds only",
+        buttons=(_primary(f"Why {coin}", "why", symbol), ButtonSpec("Elig", "elig", (symbol,)),
+                 ButtonSpec("Chart", "chart", (symbol,)), ButtonSpec("Perf", "speeds", ("perf", period)))))
+    await _charts(update, snapshot, f"speeds_{symbol}_{period}", lambda: speeds_figure(d, manifest=snapshot.manifest))
 
 
 async def eligibility_command(update, context):
     if not context.args:
         snapshot = await _snapshot(update)
         d = get_analytics(snapshot).eligibility_universe()
-        blocks = [kv_lines([("Universe", d["universe_size"]), ("Average FDM", fmt_num(d["avg_fdm"], False))]),
-                  mobile_table(["Hor", "Pass", "Cost gate", "Maturity"], [
-                      (f"{h}d", n, len(d["cost_gated"][h]), len(d["history_gated"][h]))
-                      for h, n in d["counts"].items()]),
-                  callout("Maturity requires a full horizon of prices. Quarterly cost drag must clear the 0.13 SR cap.")]
-        await _reply(update, _title(snapshot, "Universe eligibility"), blocks)
-        return
-    snapshot, symbol = await _ticker(update, context.args, "/elig ETH")
-    if not snapshot:
-        return
-    d = get_analytics(snapshot).eligibility_ticker(symbol)
-    blocks = [kv_lines([("Active speeds", f"{d['active_count']}/5"), ("FDM", fmt_num(d["fdm"], False))]),
-              section_header("Quarterly cost drag · SR")]
-    for h in d["horizons"]:
-        result = "PASS" if h["eligible"] else "FAIL"
-        blocks.append(card_header(f"{h['horizon']}d · {result} · {h['status_reason']}") + "\n" + kv_lines([
-            ("History", f"{h['history_days']} / {h['required_days']} days"),
-            ("Cost / cap", f"{fmt_num(h['cost_sr'], False, 3)} / {h['max_cost_sr']:.2f}")]))
-    await _reply(update, _title(snapshot, f"{clean_coin(symbol)} · Eligibility"), blocks,
-                 ticker_keyboard(symbol, active_tab="elig"))
+        title = (f"{d['counts'][320]} of {d['universe_size']} pass all 5 speeds · "
+                 f"avg FDM {fmt_plain(d['avg_fdm'], 2)}")
+        table = TableBlock(("Hor", "Pass", "Cost", "Hist"), tuple(
+            (f"{h}d", str(n), str(len(d["cost_gated"][h])), str(len(d["history_gated"][h])))
+            for h, n in d["counts"].items()))
+        buttons = (_primary("Speed performance", "speeds", "perf"), ButtonSpec("Learn", "learn", ("speeds",)))
+    else:
+        snapshot, symbol = await _ticker(update, context.args, "/elig ETH")
+        if not snapshot:
+            return
+        d = get_analytics(snapshot).eligibility_ticker(symbol)
+        title = f"{clean_coin(symbol)} passes {d['active_count']}/5 speeds · FDM {fmt_plain(d['fdm'], 2)}"
+        table = TableBlock(("Hor", "Days", "Cost", "Gate"), tuple(
+            (f"{h['horizon']}d", str(h["history_days"]), fmt_plain(h["cost_sr"], 3), _gate(h))
+            for h in d["horizons"]))
+        buttons = (_primary("Speeds", "speeds", symbol), ButtonSpec("Why", "why", (symbol,)))
+    await send_report(update, Report(title, _context(snapshot), tables=(table,),
+                                     footer="Full horizon required · quarterly cost cap 0.13 SR", buttons=buttons))
 
 
 def _replay_date(history):
@@ -560,16 +610,16 @@ async def replay_command(update, context):
     try:
         d = get_analytics(snapshot).replay_ticker(symbol, date)
     except ValueError as exc:
-        await _reply(update, card_header("Usage · /replay ETH YYYY-MM-DD", str(exc)))
+        await _notice(update, "Use /replay ETH YYYY-MM-DD", str(exc))
         return
-    blocks = _decision(d) + [_speed_table(d), section_header(f"Next open · {d['execution_date']:%Y-%m-%d}")]
-    if d["settled"]:
-        blocks.append(kv_lines([("Next-day return", fmt_pct(d["execution_return"], True, 2)),
-                                ("Contribution", fmt_pct(d["portfolio_contribution"], True, 3))]))
-    else:
-        blocks.append("Return and contribution pending.")
-    await _reply(update, _title(snapshot, f"{d['coin']} · Replay · {d['date']:%Y-%m-%d}"), blocks,
-                 ticker_keyboard(symbol, active_tab="replay"))
+    outcome = f"{_change(d['portfolio_contribution'], 3)}% contribution" if d["settled"] else "pending"
+    await send_report(update, Report(
+        f"{fmt_short_date(d['date'])}: {clean_coin(symbol)} {d['side']} {_change(d['target_weight'])}% → {outcome}",
+        _context(snapshot, f"Next open {fmt_short_date(d['execution_date'], include_year=True)}", date=d["date"]),
+        tables=(_bridge(d, replay=True),), details=(DetailSection("5 breakout speeds", table=_speed_table(d)),),
+        footer=_sizing(snapshot), buttons=(_primary("Why now", "why", symbol),
+            ButtonSpec("Speeds", "speeds", (symbol,)), ButtonSpec("Chart", "chart", (symbol,)),
+            ButtonSpec("Contrib", "attr", (symbol,)))))
     await _charts(update, snapshot, f"replay_{symbol}_{date}", lambda: replay_figure(d, manifest=snapshot.manifest))
 
 
@@ -580,34 +630,59 @@ async def ticker_chart_command(update, context):
     if not snapshot:
         return
     analytics = get_analytics(snapshot)
-    summary = analytics.ticker_summary(symbol, days)
-    if summary is None:
-        await _reply(update, card_header("No prices in this window."))
+    d = analytics.ticker_summary(symbol, days)
+    if d is None:
+        await _notice(update, "No prices in this window.")
         return
-    target = summary["target_weight"]
-    blocks = [kv_lines([("Standalone SR", _sr(summary["standalone_sr"])),
-                        ("Current target", f"{_side(target)} {target:+.2%}"),
-                        ("TS forecast", fmt_num(summary["forecast"])),
-                        ("XS percentile", fmt_pct(summary["rank"], False)),
-                        ("Contribution", fmt_pct(summary["contribution"], True, 3))])]
-    await _reply(update, _title(snapshot, f"{clean_coin(symbol)} · {period}"), blocks,
-                 ticker_keyboard(symbol, active_tab="chart"))
+    target, sr = d["target_weight"], _sr(d["standalone_sr"])
+    table = TableBlock(("Metric", "Value"), (
+        ("Target %", _change(target, 2)), ("TS forecast", fmt_signed(d["forecast"], 2)),
+        ("XS pct", _pct(d["rank"])), ("Standalone SR", sr), ("Contrib %", _change(d["contribution"], 3))))
+    await send_report(update, Report(
+        f"{clean_coin(symbol)} {_side(target)} {_change(target)}% · {sr} standalone SR ({period})",
+        _context(snapshot), tables=(table,), footer=f"{_execution(snapshot)} · SR display-only",
+        buttons=_ticker_buttons(symbol)))
     await _charts(update, snapshot, f"ticker_{symbol}_{period}", lambda: ticker_figures(
         _window(snapshot.ticker(symbol), days), symbol, manifest=snapshot.manifest,
         horizons=analytics.speeds_ticker(symbol, lookback_days=days)["history_df"]))
 
 
-def _attribution_rows(table):
-    blocks = []
-    for symbol, row in table.iterrows():
-        value = row.portfolio_contribution
-        title = f"{side_dot(value)} {clean_coin(symbol, 18)} · {fmt_pct(value, True, 2)} · {fmt_money(row.contribution_usd, True, True)}"
-        blocks.append(card_header(title) + "\n" + kv_lines([
-            ("Risk / avg |wt|", f"{_points(row.risk_contribution_pct)} / {fmt_pct(row.avg_abs_weight, False, 2)}"),
-            ("Cost / funding", f"{fmt_pct(row.cost_drag, True, 3)} / {fmt_pct(row.funding_pnl, True, 3)}"),
-            *([("Standalone SR", _sr(row.standalone_sr))] if "standalone_sr" in row else []),
-        ]))
-    return blocks
+def _attribution_table(d, mode, period, symbol, count, base):
+    strategy = d["strategy"]
+    net = f"{period} net {_change(strategy['Netted Total'], 2)}%"
+    if mode == "strategy":
+        labels = {"Costs & Slippage": "Costs", "Isolated Pairs (separate)": "Pairs*", "Netted Total": "Netted"}
+        title = (f"{net} · TS {_change(strategy['TS gross'], 2)} · XS {_change(strategy['XS gross'], 2)}"
+                 f" · costs {_change(strategy['Costs & Slippage'], 2)}")
+        return title, TableBlock(("Source", "P&L%", "$k"), tuple(
+            (labels.get(name, name), _change(value, 2), fmt_signed(value * base / 1000, 2))
+            for name, value in strategy.items()), highlight_row=strategy.index.get_loc("Netted Total"))
+    sector = mode == "sector"
+    frame = d["sectors"] if sector else d["tickers"]
+    values = frame.portfolio_contribution
+    if symbol:
+        row = frame.loc[symbol]
+        title = (f"{clean_coin(symbol)} {period} contribution {_change(row.portfolio_contribution, 3)}% "
+                 f"({_sr(row.standalone_sr)} standalone SR)")
+        frame = frame.loc[[symbol]]
+    else:
+        best, worst = values.idxmax(), values.idxmin()
+        high, low = _change(values[best], 2), _change(values[worst], 2)
+        if mode == "drawdown":
+            title = (f"{'Active' if d['current'] else 'Max'} drawdown {fmt_plain(d['drawdown_pct'])}% · "
+                     f"{fmt_short_date(d['peak_date'])} to {fmt_short_date(d['trough_date'])}")
+        elif sector:
+            title = f"{period} best sector {best} ({high}) · worst {worst} ({low})"
+        else:
+            title = f"{net} · {clean_coin(best)} leads ({high}), {clean_coin(worst)} lags ({low})"
+        frame = frame.loc[values.abs().nlargest(count).index]
+    if sector:
+        return title, TableBlock(("Sector", "P&L%", "Risk%", "Avg%"), tuple(
+            (r.Index, _change(r.portfolio_contribution, 2), fmt_plain(r.risk_contribution_pct),
+             _pct(r.avg_abs_weight)) for r in frame.itertuples()))
+    return title, _coin_table(("Coin", "P&L%", "Risk%", "Cost", "SR"), (
+        (r.Index, _change(r.portfolio_contribution, 2), fmt_plain(r.risk_contribution_pct),
+         _pct(r.cost_drag, 3), _sr(r.standalone_sr)) for r in frame.itertuples()))
 
 
 async def attribution_command(update, context):
@@ -623,111 +698,110 @@ async def attribution_command(update, context):
     try:
         d = await asyncio.to_thread(analytics.attribution, mode=mode, target=symbol, days=days)
     except ValueError:
-        await _reply(update, card_header("No observations for this ticker", f"Try /attr ETH {period}"))
+        await _notice(update, "No observations for this ticker", f"Try /attr ETH {period}")
         return
-    keyboard = ticker_keyboard(symbol, active_tab="attr") if symbol else ui.attribution_keyboard(period)
-    label = clean_coin(symbol) if symbol else mode
-    header = _title(snapshot, f"Attribution · {label} · {period}")
-    blocks = [f"<i>Sum of daily contributions · n={d['observations']}</i>"]
-    if mode == "drawdown" and "peak_date" in d:
-        blocks.append(callout(f"{d['peak_date']:%Y-%m-%d} → {d['trough_date']:%Y-%m-%d}\n"
-                              f"Loss {_points(d['drawdown_pct'])}", "Current drawdown" if d["current"] else "Max drawdown"))
-    if not d["observations"]:
-        await _reply(update, header, blocks + ["No settled returns in this interval."], keyboard)
-        await _charts(update, snapshot, f"attr_{mode}_{symbol}_{period}", lambda: attribution_figure(d, manifest=snapshot.manifest))
+    active = mode if mode in {"sector", "strategy", "drawdown"} else "ticker"
+    buttons = tuple(ButtonSpec(label, "attr", (key, period), "primary" if key == active else None)
+                    for key, label in (("ticker", "Tickers"), ("sector", "Sectors"),
+                                       ("strategy", "Strategy"), ("drawdown", "Drawdown")))
+    if not d["observations"] or d["tickers"].empty:
+        await _notice(update, "No settled contributions in this interval", _context(snapshot, period), buttons)
         return
-    if mode in {"strategy", "drawdown", "summary"}:
-        blocks.append(section_header("Strategy contribution"))
-        for name, value in d["strategy"].items():
-            blocks.append(card_header(name, f"{fmt_pct(value, True, 3)} · {fmt_money(value * analytics.base, True)}"))
-    if mode == "drawdown":
-        blocks += [section_header("Worst coins"), *_attribution_rows(d["top_losers"].head(count))]
-    elif mode == "sector":
-        blocks.extend(_attribution_rows(d["sectors"].sort_values("portfolio_contribution", ascending=False).head(count)))
-    elif symbol:
-        blocks.extend(_attribution_rows(d["tickers"].loc[[symbol]]))
-    elif mode in {"ticker", "summary"}:
-        table = d["tickers"]
-        if mode == "ticker":
-            blocks.extend(_attribution_rows(table.loc[table.portfolio_contribution.abs().nlargest(count).index]))
-        else:
-            for sign, title in [(1, "Contributors"), (-1, "Detractors")]:
-                rows = table[sign * table.portfolio_contribution > 0].iloc[::sign].head(count)
-                blocks.extend([section_header(title), *(_attribution_rows(rows) or ["None"])])
-    await _reply(update, header, blocks, keyboard)
-    await _charts(update, snapshot, f"attr_{mode}_{symbol}_{period}", lambda: attribution_figure(d, manifest=snapshot.manifest))
+    title, table = _attribution_table(d, mode, period, symbol, count, analytics.base)
+    note = " · *Pairs separate" if mode == "strategy" else " · Cost in %" if mode != "sector" else ""
+    await send_report(update, Report(title, _context(snapshot, f"{d['observations']} settled returns"),
+                                     tables=(table,), footer=f"{_execution(snapshot)} · daily sums{note}",
+                                     buttons=buttons))
+    await _charts(update, snapshot, f"attr_{mode}_{symbol}_{period}",
+                  lambda: attribution_figure(d, manifest=snapshot.manifest))
 
 
-async def conflicts_command(update, context):
+async def conflicts_command(update, context, *, expanded=False):
     snapshot = await _snapshot(update)
-    count = result_count(context.args, 15)
-    d = get_analytics(snapshot).conflicts(limit=count)
-    ranks = snapshot.latest["rank"]
-    blocks = [callout(f"TS−/Net+ · {d['ts_neg_target_pos']} of {len(ranks)} have negative trend but positive target.\n"
-                      f"TS+/Net− · {d['ts_pos_target_neg']} have positive trend but negative target.")]
-    for label, frame in d["top"].groupby("conflict_type", sort=False):
-        blocks.append(section_header(label))
-        for r in frame.itertuples():
-            lead = "TS" if abs(r.ts_weight) > abs(r.xs_weight) else "XS" if abs(r.xs_weight) > abs(r.ts_weight) else "Tie"
-            blocks.extend(ui.card_list([dict(
-                symbol=r.symbol, target_weight=r.target_weight, secondary=f"{lead} leads" if lead != "Tie" else lead,
-                details=[("TS", f"{r.ts_forecast:+.1f} / {r.ts_weight:+.2%}"),
-                         ("XS", f"{r.xs_weight:+.2%} / {fmt_pct(ranks[r.symbol], False, 0)}")])]))
-    await _reply(update, _title(snapshot, f"{d['total_conflicts']} conflicts · net targets"), blocks)
-    await _charts(update, snapshot, f"conflicts_{count}", lambda: conflicts_figure(d, manifest=snapshot.manifest))
+    d = get_analytics(snapshot).conflicts(limit=len(snapshot.latest))
+    n, frame = d["total_conflicts"], d["top"]
+    count = min(result_count(context.args, 12), 12)
+    table = _coin_table(("Coin", "TS", "XS%", "Tgt%"), (
+        (r.symbol, fmt_signed(r.ts_forecast), _change(r.xs_weight, 2), _change(r.target_weight, 2))
+        for r in frame.itertuples()), max_rows=count, overflow_summary=f"All {n} conflicts",
+        highlight_cell=(0, 3) if n else None)
+    buttons = (ButtonSpec("Sleeves", "sleeves"), ButtonSpec("Portfolio", "portfolio"))
+    if n:
+        first = frame.symbol.iloc[0]
+        buttons = (_primary(f"Why {clean_coin(first)}", "why", first), *buttons)
+    report = Report(f"{n} sleeve conflicts · {d['ts_neg_target_pos']} negative trends held long",
+                    _context(snapshot), tables=(table,), footer=_sizing(snapshot), buttons=buttons)
+    await _list_report(update, report, ("conflicts",), expanded=expanded)
+    if not expanded:
+        await _charts(update, snapshot, f"conflicts_{count}",
+                      lambda: conflicts_figure(dict(d, top=frame.head(count)), manifest=snapshot.manifest))
+
+
+def _classification(current):
+    return current["classification"].replace(" / ", ", ").capitalize()
 
 
 async def regime_command(update, context):
     snapshot = await _snapshot(update)
     period, days = parse_lookback(context.args, default="90d")
     d = await asyncio.to_thread(get_analytics(snapshot).regime, days=days)
-    current = d["current"]
-    blocks = [callout("Observational only · read-only. Regime labels never change sizing.", current["classification"]),
-              section_header("Historical percentiles")]
-    for key in ("direction", "breadth", "dispersion", "correlation", "volatility"):
-        value = current[key]
-        label = (_points(value) if key == "breadth" else fmt_pct(value, False) if key == "volatility"
-                 else fmt_num(value, signed=key in {"direction", "correlation"}))
-        rank = current[key + "_percentile"] / 100
-        blocks.append(card_header(f"{key.title()} · {label}") +
-                      f"\n<code>{ui.bar_meter(rank)} {fmt_pct(rank, False, 0)}</code>")
-    blocks.extend([section_header("Full history · prior regime"), "<i>Sharpe and annual return · n days</i>"])
-    for row in d["bucket_performance"].to_dict("records"):
-        rows = [(label, _sr(row[key + "_sharpe"]), fmt_pct(row[key + "_annual_return"]))
-                for key, label in [("ts", "TS"), ("xs", "XS"), ("net", "Netted")]]
-        blocks.append(card_header(f"{row['bucket']} · n={row['n']}") + "\n" +
-                      mobile_table(["Book", "SR", "Ann ret"], rows))
-    await _reply(update, _title(snapshot, f"Market regime · {period}"), blocks)
+    c = d["current"]
+    now = TableBlock(("Metric", "Now", "Pct"), tuple(
+        (label, fmt(value), fmt_plain(c[key + "_percentile"], 0))
+        for label, key, value, fmt in (
+            ("Direction", "direction", c["direction"], fmt_signed),
+            ("Breadth%", "breadth", c["breadth"], fmt_plain),
+            ("Dispersion", "dispersion", c["dispersion"], fmt_plain),
+            ("Corr 30d", "correlation", c["correlation"], lambda v: fmt_plain(v, 2)),
+            ("Vol%", "volatility", c["volatility"], _pct))), caption="Conditions now")
+
+    def bucket(name):
+        return (name.replace("Direction", "Dir").replace("-5 to +5", "-5..5").replace("dispersion", "disp")
+                .replace("correlation", "corr").replace("volatility", "vol"))
+
+    history = TableBlock(("Regime", "n", "TS", "XS", "Net"), tuple(
+        (bucket(r.bucket), str(r.n), _sr(r.ts_sharpe), _sr(r.xs_sharpe), _sr(r.net_sharpe))
+        for r in d["bucket_performance"].itertuples()), caption="Historical Sharpe by prior regime (full history)")
+    await send_report(update, Report(
+        _classification(c), _context(snapshot, "never changes weights", label="Observational only"),
+        tables=(now, history), footer=f"{_execution(snapshot)} · {period} chart · net after costs",
+        buttons=(_primary("Risk", "risk", period), ButtonSpec("Sleeves", "sleeves", (period,)))))
     await _charts(update, snapshot, f"regime_{period}", lambda: regime_figure(d, manifest=snapshot.manifest))
 
 
-def _risk_rows(series):
-    rows = [(clean_coin(name, 16), _points(value)) for name, value in series.dropna().nlargest(8).items()]
-    return kv_lines(rows) if rows else "Risk shares unavailable."
+def _risk_table(d, caption):
+    shares = d["top_risk_contributors"].risk_contribution_pct
+    return _coin_table(("Coin", "Risk%"), ((name, fmt_plain(value)) for name, value in shares.head(8).items()),
+                       caption=caption)
+
+
+def _vol_effect(benefit):
+    if not np.isfinite(benefit):
+        return "vol cut unavailable"
+    verb = "cuts" if benefit >= 0 else "raises"
+    return f"{verb} vol by {fmt_plain(abs(benefit), 0)}%"
 
 
 async def diversification_command(update, context):
     snapshot = await _snapshot(update)
     period, days = parse_lookback(context.args, default="1y")
     d = get_analytics(snapshot).diversification(days=days)
-    blocks = [
-        section_header("Annualized volatility"),
-        kv_lines([("TS / XS", f"{fmt_pct(d['ts_vol'], False)} / {fmt_pct(d['xs_vol'], False)}"),
-                  ("Netted", fmt_pct(d["net_vol"], False)),
-                  ("Diversification benefit", _points(d["diversification_benefit_pct"])),
-                  ("TS/XS corr · 60d", fmt_num(_last(d["rolling_corr"]))),
-                  ("Window corr", fmt_num(d["sleeve_correlation"]))]),
-        section_header("Effective bets · N_eff"),
-        kv_lines([("Weight", fmt_num(d["n_eff"], False)), ("Risk", fmt_num(d["n_eff_risk"], False))]),
-        section_header("Coin risk"), _risk_rows(d["top_risk_contributors"].risk_contribution_pct),
-        section_header("Sector risk"), _risk_rows(d["sector_risk_shares"])]
-    await _reply(update, _title(snapshot, f"Diversification · {period}"), blocks)
+    benefit, bets = d["diversification_benefit_pct"], fmt_plain(d["n_eff_risk"])
+    effect = f"Combining TS and XS {_vol_effect(benefit)}" if np.isfinite(benefit) else "Vol cut unavailable"
+    stats = TableBlock(("Metric", "Value"), (
+        ("TS vol %", _pct(d["ts_vol"])), ("XS vol %", _pct(d["xs_vol"])),
+        ("Netted vol %", _pct(d["net_vol"])), ("Vol cut %", fmt_plain(benefit)),
+        ("60d TS/XS corr", fmt_plain(_last(get_analytics(snapshot).sleeves_diagnostics()["rolling_corr_60d"]), 2)),
+        ("Weight / Risk bets", f"{fmt_plain(d['n_eff'])} / {bets}")), caption=f"Volatility & correlation · {period}")
+    sectors = TableBlock(("Sector", "Risk%"), tuple(
+        (name, fmt_plain(value)) for name, value in d["sector_risk_shares"].sort_values(ascending=False).items()))
+    await send_report(update, Report(
+        f"{effect} · {bets} risk bets", _context(snapshot),
+        tables=(stats, _risk_table(d, "Top coin risk shares (%)")),
+        details=(DetailSection("Sector risk shares", table=sectors),),
+        footer=f"{_execution(snapshot)} · annualized vol · net after costs",
+        buttons=(_primary("Risk", "risk", period), ButtonSpec("Sleeves", "sleeves", (period,)))))
     await _charts(update, snapshot, f"div_{period}", lambda: diversification_figure(d, manifest=snapshot.manifest))
-
-
-def _exposure(d):
-    return (f"Long {d['long']:.1%} · Short {abs(d['short']):.1%}\n"
-            f"Gross {d['gross']:.1%} · Net {d['net']:+.1%}")
 
 
 async def risk_command(update, context, *, symbol=None):
@@ -736,35 +810,29 @@ async def risk_command(update, context, *, symbol=None):
     period, days = parse_lookback(context.args, default="1y")
     analytics = get_analytics(snapshot)
     d = analytics.risk_diagnostics(days)
-    blocks, keyboard = [], None
+    paragraphs = ()
     if symbol:
         symbol = normalize_symbol(symbol)
         if symbol not in snapshot.latest.index:
-            await _reply(update, card_header("No current target for this ticker."))
+            await _notice(update, "No current target for this ticker.")
             return
         coin = analytics.why_ticker(symbol)
         shares = analytics.attribution(days=days)["tickers"].risk_contribution_pct
-        blocks = [section_header(f"{coin['coin']} risk"),
-                  kv_lines([("Target", fmt_pct(coin["target_weight"], True, 2)),
-                            ("Annual vol", fmt_pct(coin["annual_vol"], False)),
-                            (f"Realized risk · {period}", _points(shares.get(symbol, np.nan)))])]
-        keyboard = ticker_keyboard(symbol, active_tab="risk")
-    blocks.extend([section_header("Portfolio targets"), _exposure(d),
-                   kv_lines([("Ex-ante vol", fmt_pct(d["ex_ante_vol"], False)),
-                             ("Realized vol · 60d", fmt_pct(d["realized_vol_60d"], False)),
-                             ("BTC beta · 60d", fmt_num(d["btc_beta_60d"]))]),
-                   section_header("Sector concentration"),
-                   mobile_table(["Sector", "Gross", "Net"], [
-                       (name, fmt_pct(r.gross, False), fmt_pct(r.net))
-                       for name, r in d["sector_concentration"].sort_values("gross", ascending=False).iterrows()]),
-                   section_header("Top risk contributors"), _risk_rows(d["top_risk_contributors"].risk_contribution_pct)])
-    await _reply(update, _title(snapshot, f"Risk · {period}"), blocks, keyboard)
-    await _charts(update, snapshot, f"risk_{unit}_{period}", lambda: risk_figure(d["portfolio"], unit=unit, manifest=snapshot.manifest))
-
-
-def _performance_lines(stats):
-    return kv_lines([("Return", fmt_pct(stats["cumulative_return"])), ("Sharpe", _sr(stats["sharpe"])),
-                     ("Max DD", fmt_pct(stats["max_drawdown"])), ("Ann vol", fmt_pct(stats["annual_volatility"], False))])
+        paragraphs = (f"{clean_coin(symbol)} · {_change(coin['target_weight'])}% target · "
+                      f"{fmt_plain(shares.get(symbol))}% realized risk share ({period})",)
+    sectors = TableBlock(("Sector", "Gross", "Net"), tuple(
+        (r.Index, _pct(r.gross), _change(r.net))
+        for r in d["sector_concentration"].sort_values("gross", ascending=False).itertuples()),
+        caption="Sector exposure now (%)")
+    await send_report(update, Report(
+        f"{_pct(d['ex_ante_vol'])}% forecast vol vs {_pct(d['realized_vol_60d'])}% realized · "
+        f"{fmt_plain(d['btc_beta_60d'], 2)} BTC beta", _context(snapshot, "60d realized"), paragraphs,
+        tables=(sectors, _risk_table(d, f"Top risk shares · {period} (%)")),
+        footer=(f"Long {_pct(d['long'])}% · Short {_pct(abs(d['short']))}% · "
+                f"Gross {_pct(d['gross'])}% · Net {_change(d['net'])}%"),
+        buttons=(_primary("Div", "diversification", period), ButtonSpec("Portfolio", "portfolio", (unit,)))))
+    await _charts(update, snapshot, f"risk_{unit}_{period}",
+                  lambda: risk_figure(d["portfolio"], unit=unit, manifest=snapshot.manifest))
 
 
 def _performance_args(args: Iterable[str]) -> tuple[str, int | None, str | None]:
@@ -777,17 +845,26 @@ def _performance_args(args: Iterable[str]) -> tuple[str, int | None, str | None]
     return str(period), days, asset
 
 
+_HISTORY = ("Book", "Ret%", "SR", "DD%", "Vol%")
+
+
+def _history_row(name, stats):
+    ret = stats["cumulative_return"]
+    return (name, _pct(ret, 0 if abs(ret) >= 1 else 1), _sr(stats["sharpe"]),
+            _pct(stats["max_drawdown"]), _pct(stats["annual_volatility"]))
+
+
 async def performance_command(update, context):
     snapshot = await _snapshot(update)
     period, days, asset = _performance_args(context.args)
     returns = _window(get_analytics(snapshot)._net.dropna(), days)
     if returns.empty:
-        await _reply(update, card_header("No settled returns yet."))
+        await _notice(update, "No settled returns yet.")
         return
-    benchmark, blocks, keyboard = None, [], None
+    benchmark, paragraphs = None, ()
     if asset:
         if not asset.isalnum() or len(asset) > 40:
-            await _reply(update, card_header("Usage · /performance 1y ETH"))
+            await _notice(update, "Use /performance 1y ETH")
             return
         try:
             benchmark = await asyncio.to_thread(get_xsec20_service().benchmark_returns, asset,
@@ -795,16 +872,26 @@ async def performance_command(update, context):
                                                 portfolio_dates=returns.index)
             aligned, comparison = compare_returns(returns, benchmark)
         except (KeyError, ValueError, OSError):
-            await _reply(update, card_header("Benchmark unavailable for this period."))
+            await _notice(update, "Benchmark unavailable for this period.")
             return
         returns, benchmark = aligned.portfolio, aligned.benchmark
-        blocks = [section_header(clean_coin(asset)), _performance_lines(comparison["benchmark"]),
-                  section_header(f"{comparison['start']:%Y-%m-%d} → {comparison['end']:%Y-%m-%d}"),
-                  kv_lines([("Excess return", fmt_pct(comparison["excess_cumulative_return"])),
-                            ("Correlation", fmt_num(comparison["correlation"])), ("Beta", fmt_num(comparison["beta"]))])]
-        keyboard = ticker_keyboard(asset, active_tab="perf")
-    await _reply(update, _title(snapshot, f"Performance · {period}"),
-                 [section_header("Netted portfolio"), _performance_lines(annual_metrics(returns)), *blocks], keyboard)
+        excess = comparison["excess_cumulative_return"]
+        title = f"{'Beat' if excess >= 0 else 'Trailed'} {clean_coin(asset)} by {_change(excess)}% over {period}"
+        paragraphs = (f"{fmt_short_date(comparison['start'], include_year=True)} to "
+                      f"{fmt_short_date(comparison['end'], include_year=True)} · "
+                      f"corr {fmt_plain(comparison['correlation'], 2)} · beta {fmt_plain(comparison['beta'], 2)}",)
+    stats = annual_metrics(returns)
+    rows = [_history_row("Model", stats)]
+    if asset:
+        rows.append(_history_row(asset, comparison["benchmark"]))
+    else:
+        title = (f"{period} net {_change(stats['cumulative_return'])}% · {_sr(stats['sharpe'])} Sharpe · "
+                 f"{_pct(stats['max_drawdown'])}% max DD")
+    await send_report(update, Report(
+        title, _context(snapshot), paragraphs, tables=(_coin_table(_HISTORY, rows, highlight_row=0),),
+        footer=f"{_execution(snapshot)} aligned · after costs",
+        buttons=(_primary("Sleeves", "sleeves", period), ButtonSpec(f"Attr {period}", "attr", (period,)),
+                 ButtonSpec(f"Risk {period}", "risk", (period,)), ButtonSpec("Forward", "forward"))))
     await _charts(update, snapshot, f"performance_{asset}_{period}", lambda: performance_figures(
         returns, manifest=snapshot.manifest, benchmark_returns=benchmark,
         benchmark_name=clean_coin(asset) if asset else None))
@@ -814,19 +901,26 @@ async def changes_command(update, context):
     snapshot = await _snapshot(update)
     dates = snapshot.portfolio.index
     if len(dates) < 2:
-        await _reply(update, card_header("No earlier snapshot available."))
+        await _notice(update, "No earlier snapshot available.")
         return
     period, days = parse_lookback(context.args, default="1d")
     count = result_count(context.args)
     frame = get_analytics(snapshot).changes_decomposed(days or (dates[-1]-dates[0]).days, limit=count)
-    blocks = [callout("Driver estimates the largest effect on the target change.")]
-    blocks.extend(ui.card_list([
-        dict(symbol=r.Index, side=r.target_change, primary=fmt_pct(r.target_change, True, 2), secondary="",
-             details=[("Forecast Δ", fmt_num(r.forecast_change)), ("Rank Δ", fmt_pct(r.rank_change)),
-                      ("Driver", r.driver)]) for r in frame.itertuples()
-    ]))
-    await _reply(update, _title(snapshot, f"Target Δ · {period}"), blocks)
-    await _charts(update, snapshot, f"changes_{count}_{period}", lambda: changes_figure(frame.reset_index(), manifest=snapshot.manifest))
+    if frame.empty:
+        await _notice(update, "No target changes available.")
+        return
+    first = frame.iloc[0]
+    coin = clean_coin(first.name)
+    table = _coin_table(("Coin", "dTgt%", "dFct", "Why"), (
+        (r.Index, _change(r.target_change, 2), fmt_signed(r.forecast_change),
+         {"Rel Strength": "XS", "Volatility": "Vol"}.get(r.driver, r.driver))
+        for r in frame.itertuples()), highlight_cell=(0, 1))
+    await send_report(update, Report(
+        f"Largest {period} move: {coin} {_change(first.target_change, 2)}% ({first.driver})",
+        _context(snapshot), tables=(table,), footer=f"{_execution(snapshot)} · estimated drivers",
+        buttons=(_primary(f"Why {coin}", "why", first.name), ButtonSpec("Rebalance", "rebalance"))))
+    await _charts(update, snapshot, f"changes_{count}_{period}",
+                  lambda: changes_figure(frame.reset_index(), manifest=snapshot.manifest))
 
 
 async def distribution_command(update, context):
@@ -835,13 +929,15 @@ async def distribution_command(update, context):
     forecasts = _window(get_analytics(snapshot)._wide("ts_forecast"), days)
     current = forecasts.iloc[-1].dropna()
     if current.empty:
-        await _reply(update, card_header("No current breakout forecasts."))
+        await _notice(update, "No current breakout forecasts.")
         return
-    breadth = current.gt(0).mean()
-    blocks = [kv_lines([("Universe", len(current)), ("Average", fmt_num(current.mean())),
-                        ("P25 / P75", f"{current.quantile(.25):+.2f} / {current.quantile(.75):+.2f}")]),
-              section_header("Positive breadth"), f"<code>{ui.bar_meter(breadth)} {breadth:.0%}</code>"]
-    await _reply(update, _title(snapshot, f"Distribution · {period}"), blocks)
+    breadth, avg = _pct(current.gt(0).mean(), 0), fmt_signed(current.mean(), 2)
+    table = TableBlock(("Stat", "Value"), (
+        ("Universe", str(len(current))), ("Average", avg), ("P25", fmt_signed(current.quantile(.25), 2)),
+        ("P75", fmt_signed(current.quantile(.75), 2)), ("Positive %", breadth)))
+    await send_report(update, Report(
+        f"Universe {avg} average · {breadth}% positive", _context(snapshot), tables=(table,),
+        footer=f"{_execution(snapshot)} · {period} forecast history", buttons=(_primary("Regime", "regime"),)))
     await _charts(update, snapshot, f"distribution_{period}",
                   lambda: signal_distribution_figure(forecasts, period_label=period, manifest=snapshot.manifest))
 
@@ -849,164 +945,200 @@ async def distribution_command(update, context):
 async def sleeves_command(update, context):
     snapshot = await _snapshot(update)
     period, days = parse_lookback(context.args, default="all")
-    d = get_analytics(snapshot).sleeves_diagnostics(days)
-    blocks = [kv_lines([("Rolling TS/XS · 60d", fmt_num(_last(d["rolling_corr_60d"]))),
-                        ("Diversification benefit", _points(d["diversification_benefit_pct"]))])]
-    for key, label in [("TS", "TS Directional · gross"), ("XS", "XS Continuous Demeaned · gross"),
-                       ("Netted Total", "Netted Two-Sleeve Total"), ("Isolated Pairs", "Isolated Pairs Sidecar (separate)")]:
-        stats = d["sleeves"][key]
-        blocks.append(card_header(label))
+    analytics = get_analytics(snapshot)
+    d = analytics.sleeves_diagnostics(days)
+    books = d["sleeves"]
+    leaders = [k for k in ("TS", "XS") if _sr(books[k]["sharpe"]) != ui.DASH_RICH]
+    if leaders:
+        best = max(leaders, key=lambda k: books[k]["sharpe"])
+        lead = f"{best} leads at {_sr(books[best]['sharpe'])} Sharpe"
+    else:
+        lead = "No measurable sleeve Sharpe"
+    benefit = d["diversification_benefit_pct"]
+    effect = f"combining {_vol_effect(benefit)}" if np.isfinite(benefit) else "vol cut unavailable"
+    history, exposure, periods = [], [], []
+    # The fixed windows must remain independent of the requested history window.
+    daily = analytics._sleeves
+    for key, label in (("TS", "TS"), ("XS", "XS"), ("Netted Total", "Netted"), ("Isolated Pairs", "Pairs")):
+        stats = books[key]
+        history.append(_history_row(label, stats))
         if key == "Isolated Pairs" and (snapshot.isolated_pairs is None or snapshot.isolated_pairs.empty):
-            blocks.append("Unavailable in this snapshot.")
-            continue
-        blocks.extend([_exposure(stats), _performance_lines(stats)])
-        if not context.args:
-            growth = d["equity"][key].dropna()
-            daily = growth.pct_change(fill_method=None)
-            if len(growth):
-                daily.iloc[0] = growth.iloc[0] - 1
-            blocks.append(" · ".join(f"{label} {fmt_pct((1 + _window(daily, n)).prod(min_count=1)-1)}"
-                                     for label, n in [("30d", 30), ("90d", 90), ("1y", 365)]))
-    await _reply(update, _title(snapshot, f"Sleeves · {period}"), blocks)
+            exposure.append((label, *(ui.DASH_RICH,) * 4))
+        else:
+            exposure.append((label, _pct(stats["long"]), _pct(abs(stats["short"])),
+                             _pct(stats["gross"]), _change(stats["net"])))
+        periods.append((label, *(_pct((1 + _window(daily[key], n)).prod(min_count=1) - 1)
+                                  for n in (30, 90, 365))))
+    corr = _last(analytics.sleeves_diagnostics()["rolling_corr_60d"])
+    await send_report(update, Report(
+        f"{lead} · {effect}", _context(snapshot, period), tables=(
+            TableBlock(_HISTORY, tuple(history), highlight_row=2,
+                       caption=f"History · {period} (TS/XS before costs, Netted after costs)"),
+            TableBlock(("Book", "Long", "Short", "Gross", "Net"), tuple(exposure),
+                       caption="Exposure now (%)", highlight_row=2)),
+        details=(DetailSection("30d / 90d / 1y returns & 60d corr", (f"60d TS/XS corr {fmt_plain(corr, 2)}",),
+                               TableBlock(("Book", "30d%", "90d%", "1y%"), tuple(periods))),),
+        footer=f"{_execution(snapshot)} · Pairs separate",
+        buttons=(_primary("Portfolio", "portfolio"), ButtonSpec("Risk", "risk", (period,)),
+                 ButtonSpec("Div", "diversification", (period,)), ButtonSpec("Pairs", "pairs"))))
     await _charts(update, snapshot, f"sleeves_{period}", lambda: sleeves_figure(d, manifest=snapshot.manifest))
 
 
-def _pair_leg(weight: float, notional: float) -> str:
-    if not np.isfinite(weight) or not np.isfinite(notional):
-        return "n/a"
-    return f"{weight:+.2%} / ${notional/1000:+.2f}k"
+def _gross_pair_history(snapshot, data):
+    """The current ledger is net of costs. Use the two lagged legs for gross history."""
+    ledger = snapshot.isolated_pairs
+    if not {"alt_return", "btc_return"} <= set(ledger):
+        # Older snapshots already reconstruct gross returns from execution prices.
+        return data
+    ledger = ledger.sort_values("timestamp")
+    held = ledger.groupby("pair")[["alt_weight", "btc_weight"]].shift()
+    gross = held.alt_weight * ledger.alt_return + held.btc_weight * ledger.btc_return
+    returns = ledger.assign(gross=gross).pivot(index="timestamp", columns="pair", values="gross")
+    returns = returns.where(get_analytics(snapshot)._net.notna(), axis=0)
+    pairs = data["pairs"].copy()
+    stats = {name: annual_metrics(series) for name, series in returns.items()}
+    for field in ("cumulative_return", "max_drawdown", "sharpe"):
+        column = "standalone_sr" if field == "sharpe" else field
+        pairs[column] = pairs.pair.map({name: row[field] for name, row in stats.items()})
+    return dict(data, pairs=pairs, returns=returns, equity=(1 + returns).cumprod())
 
 
 async def pairs_command(update, context):
     snapshot = await _snapshot(update)
     d = get_analytics(snapshot).pairs_diagnostics()
     if d["pairs"].empty:
-        await _reply(update, card_header("No isolated pairs in this snapshot."))
+        await _notice(update, "No isolated pairs in this snapshot.")
         return
-    table = d["pairs"].set_index("pair")
-    blocks = [callout("5 hindsight-selected BTC crosses (high ZEC concentration). Separate from Strategy A targets.",
-                      "Strategy 28 · Rₜ = alt vol / BTC vol")]
-    for pair in CANONICAL_HINDSIGHT_PAIRS:
-        if pair not in table.index:
-            blocks.append(card_header(f"{pair} · unavailable"))
-            continue
-        r = table.loc[pair]
-        badge = "Highest share" if r.highest_concentration else None
-        blocks.append(card_header(pair, f"Forecast {fmt_num(r.forecast)} · Rₜ {fmt_num(r.vol_ratio, False)} · SR {_sr(r.standalone_sr)}", badge)
-                      + f"\nAlt {_pair_leg(r.alt_weight, r.alt_notional)}"
-                      + f"\nBTC hedge {_pair_leg(r.btc_weight, r.btc_notional)}\n"
-                      + kv_lines([("Cumulative return", fmt_pct(r.cumulative_return)), ("Max DD", fmt_pct(r.max_drawdown)),
-                                  ("Hedge vol reduction", _points(r.hedge_effectiveness_pct)),
-                                  ("Concentration share", fmt_pct(r.concentration_share, False))]))
-    net = table.iloc[0]
-    blocks.append(card_header(f"Net BTC total {_pair_leg(net.net_btc_weight, net.net_btc_notional)}"))
-    await _reply(update, card_header("Isolated BTC crosses", f"{net.timestamp:%Y-%m-%d}"), blocks)
-    await _charts(update, snapshot, "pairs", lambda: pairs_figure(d, manifest=snapshot.manifest))
+    d = _gross_pair_history(snapshot, d)
+    pairs = d["pairs"].sort_values("concentration_share", ascending=False, kind="stable")
+    top = pairs.iloc[0]
+    positions = TableBlock(("Pair", "Alt%", "BTC%", "Share", "Fct"), tuple(
+        (r.pair, _change(r.alt_weight), _change(r.btc_weight), _pct(r.concentration_share), fmt_signed(r.forecast))
+        for r in pairs.itertuples()), caption="Positions now (%)", highlight_row=0)
+    history = TableBlock(("Pair", "Ret%", "DD%", "SR", "Hdg%"), tuple(
+        (r.pair, _pct(r.cumulative_return), _pct(r.max_drawdown), _sr(r.standalone_sr),
+         fmt_plain(r.hedge_effectiveness_pct)) for r in pairs.itertuples()), caption="History · before costs")
+    await send_report(update, Report(
+        f"{len(pairs)} isolated BTC crosses · {top.pair} is {_pct(top.concentration_share)}% of book",
+        _context(snapshot, label="Strategy 28 · separate from primary portfolio", date=top.timestamp),
+        tables=(positions, history), details=(DetailSection("BTC hedge & concentration", (
+            f"Net BTC total {_change(top.net_btc_weight)}% · {fmt_dollars(top.net_btc_notional, signed=True)}",
+            "Hindsight-selected pairs carry high ZEC concentration risk.")),),
+        footer=f"{_execution(snapshot)} · isolated book",
+        buttons=(_primary("Sleeves", "sleeves"), ButtonSpec("Learn pairs", "learn", ("pairs",)))))
+    await _charts(update, snapshot, "pairs_gross", lambda: pairs_figure(d, manifest=snapshot.manifest))
 
 
-_RESEARCH = {"design": "Design 2022–2024", "confirmation_2025": "OOS Confirmation 2025",
-             "holdout_2026": "OOS Holdout 2026"}
-
-
-def _period_card(label, period):
-    span = f"{period['start']} → {period['end']}" if period["observations"] else "No settled days"
-    return card_header(label, span) + f"\nn={period['observations']} · Net SR {_sr(period['net_sharpe'], 3)}"
-
-
-def _research_blocks(d):
-    return [section_header("Disjoint research periods"),
-            *[_period_card(title, d["research_periods"][key]) for key, title in _RESEARCH.items()]]
+def _samples(d, *, aggregate=False):
+    periods = d["research_periods"]
+    labels = {"design": "Design 22-24", "confirmation_2025": "OOS 2025", "holdout_2026": "OOS 2026"}
+    if d["forward"]["observations"]:
+        labels["forward"] = "Forward"
+    if aggregate:
+        labels["full_research"] = "Full 22+"
+    rows = tuple((label, str(periods[k]["observations"]), _sr(periods[k]["net_sharpe"]),
+                  _pct(periods[k]["max_drawdown"])) for k, label in labels.items())
+    return TableBlock(("Period", "Days", "SR", "DD%"), rows,
+                      caption="Disjoint samples (after costs)" if aggregate else None)
 
 
 async def model_command(update, context):
     snapshot = await _snapshot(update)
     m = snapshot.manifest
     d = get_analytics(snapshot).forward_summary()
-    blocks = [
-        callout("TS follows each coin’s 20–320d breakouts.\nXS compares its strength with peers.\n"
-                "Volatility sizing and a buffer turn both into one target."),
-        kv_lines([("Model", m.get("model", MODEL)), ("Config", m.get("config_id", CONFIG_ID)),
-                  ("Sizing base", _base(m)), ("Gross cap", f"{m.get('gross_cap', GROSS_CAP):.1f}×"),
-                  ("Final buffer", f"{m.get('final_buffer_frac', FINAL_BUFFER_FRAC):.0%}"),
-                  ("Taker", f"{m.get('taker_share', 1):.0%}"), ("Slippage", f"{m.get('slippage_bps', SLIPPAGE_BPS):g} bps")]),
-        *_research_blocks(d), _period_card("Forward Live", d["forward"]),
-        section_header("Aggregate only"), _period_card("Full 2022–present", d["research_periods"]["full_research"]),
-        callout("Validation never mixes overlapping windows. Only the full aggregate spans samples. "
-                "Ticker SR is display-only. Pairs stay separate.")]
-    await _reply(update, _title(snapshot, f"Strategy A · {snapshot.data_cutoff:%Y-%m-%d}"), blocks)
+    full = _sr(d["research_periods"]["full_research"]["net_sharpe"])
+    parameters = DetailSection("Parameters & config ID", (
+        f"{m.get('model', MODEL)} · {m.get('config_id', CONFIG_ID)}", _sizing(snapshot),
+        f"{m.get('taker_share', 1):.0%} taker · {m.get('slippage_bps', SLIPPAGE_BPS):g} bps slippage",
+        "Ticker SR is display-only. Isolated pairs stay separate."))
+    prefix = "STALE · " if _stale(snapshot) else ""
+    await send_report(update, Report(
+        f"Strategy A · {m.get('target_vol', TARGET_VOL):.0%} vol target · "
+        f"{m.get('gross_cap', GROSS_CAP):g}x cap · {full} full Sharpe",
+        f"{prefix}TS 20-320d breakouts + XS demeaned · {m.get('final_buffer_frac', FINAL_BUFFER_FRAC):.0%} buffer",
+        tables=(_samples(d, aggregate=True),), details=(parameters,),
+        footer=f"{_execution(snapshot)} · Full 22+ aggregates all samples",
+        buttons=(_primary("Forward", "forward"), ButtonSpec("Learn", "learn"))))
 
 
 async def forward_command(update, context):
     snapshot = await _snapshot(update)
     analytics = get_analytics(snapshot)
     d = analytics.forward_summary()
-    f = d["forward"]
-    blocks = [kv_lines([("Config", snapshot.manifest.get("config_id", CONFIG_ID)), ("Frozen", d["config_frozen_at"]),
-                        ("Settled days", f["observations"]), ("Cumulative return", fmt_pct(f["cumulative_return"])),
-                        ("Sharpe", _sr(f["net_sharpe"])), ("Max DD", fmt_pct(f["max_drawdown"])),
-                        ("Annual turnover", fmt_num(f["annual_turnover"], False) + "×")]),
-              *_research_blocks(d)]
+    f, frozen = d["forward"], d["config_frozen_at"]
+    n = f["observations"]
+    title = (f"Forward {_change(f['cumulative_return'], 2)}% over {n}d · {_sr(f['net_sharpe'])} Sharpe"
+             if n else f"Frozen {fmt_short_date(frozen)} · awaiting first settled forward day")
+    await send_report(update, Report(
+        title, _context(snapshot), tables=(_samples(d),),
+        footer=f"Config {snapshot.manifest.get('config_id', CONFIG_ID)} · frozen {frozen} · after costs",
+        buttons=(_primary("Model", "model"), ButtonSpec("Perf 1y", "perf", ("1y",)))))
     forward = d["equity"]["forward"].dropna()
     if len(forward) >= 2:
         realized = analytics._net.reindex(forward.index)
-        prior = analytics._net.loc["2022":d["config_frozen_at"]].dropna()
+        prior = analytics._net.loc["2022":frozen].dropna()
         rate = prior.mean() if len(prior) else 0.
         label = "Pre-freeze mean" if len(prior) else "Flat reference"
-        blocks.append(callout(f"{label} compounds {rate:+.4%} daily as a reference. Future returns may differ."))
-    await _reply(update, card_header("Forward Live", "Post-freeze model returns", d["status"]), blocks)
-    if len(forward) >= 2:
-        await _charts(update, snapshot, f"forward_{d['config_frozen_at']}", lambda: performance_figures(
+        await _charts(update, snapshot, f"forward_{frozen}", lambda: performance_figures(
             realized, benchmark_returns=pd.Series(rate, index=forward.index),
             benchmark_name=label, manifest=snapshot.manifest)[0])
 
 
 async def today_command(update, context):
-    snapshot = await _snapshot(update, warn_stale=False)
+    snapshot = await _snapshot(update)
     analytics = get_analytics(snapshot)
     d = await asyncio.to_thread(analytics.today_briefing)
-    status = "STALE" if d["stale"] or d["refresh_error"] else "FRESH"
-    execution = execution_label(snapshot.manifest.get("execution_basis", EXECUTION_BASIS))
-    header = card_header(f"Strategy A · {d['data_cutoff']:%Y-%m-%d}",
-                         f"{execution} · {'settled' if d['settled'] else 'pending'}", status)
-    reb, forward = d["rebalance"], d["forward"]
+    status = "STALE · " if d["stale"] or d["refresh_error"] else "" if d["settled"] else "PENDING · "
+    reb, forward, exposure = d["rebalance"], d["forward"], d["exposure"]
+    conflicts = analytics.conflicts(3)["total_conflicts"]
+    net = exposure["net"]
+    direction = _side(net).lower()
 
-    def leaders(table):
-        return " · ".join(f"{clean_coin(r.Index)} {r.portfolio_contribution:+.2%}" for r in table.itertuples()) or "None"
+    def leader(table):
+        return clean_coin(table.index[0]) if len(table) else ui.DASH_RICH
 
-    blocks = [_exposure(d["exposure"]), f"TS / XS gross {d['ts']['gross']:.1%} / {d['xs']['gross']:.1%}",
-              callout(d["regime"]["classification"], "Market regime"),
-              kv_lines([("Rebalance preview", f"{reb['turnover_pct']:.1f}% · {fmt_money(reb['cost_usd'])} cost"),
-                        ("Conflicts", analytics.conflicts(3)["total_conflicts"]),
-                        ("7d winners", leaders(d["contributors"])), ("7d losers", leaders(d["detractors"])),
-                        ("Forward", f"{forward['status']} · {forward['observations']} days")])]
-    await _reply(update, header, blocks, ui.today_keyboard())
+    rows = [("Gross / Net %", f"{_pct(exposure['gross'])} / {_change(net)}"),
+            ("TS / XS gross %", f"{_pct(d['ts']['gross'])} / {_pct(d['xs']['gross'])}"),
+            ("Rebalance", f"{reb['trade_count']} · {fmt_dollars(reb['turnover_usd'])}"),
+            ("7d best / worst", f"{leader(d['contributors'])} / {leader(d['detractors'])}")]
+    if forward["observations"]:
+        rows.append(("Forward", f"{_change(forward['cumulative_return'], 2)}% / {forward['observations']}d"))
+    await send_report(update, Report(
+        f"{status}Net {direction} {_pct(abs(net))}% · {conflicts} conflicts · {fmt_dollars(reb['cost_usd'])} est. trade",
+        f"Strategy A · {fmt_short_date(d['data_cutoff'])} · {_classification(d['regime'])}",
+        tables=(TableBlock(("Metric", "Now"), tuple(rows)),), footer=_sizing(snapshot),
+        buttons=(_primary(f"Rebalance {reb['trade_count']}", "rebalance"),
+                 ButtonSpec(f"Conflicts {conflicts}", "conflicts"), ButtonSpec("Portfolio", "portfolio"),
+                 ButtonSpec("Perf 1y", "perf", ("1y",)))))
 
 
 _LESSONS = {
-    "overview": ("Strategy A", "TS measures trend. XS compares coins. The combined weight after buffering is the target."),
-    "ts": ("TS · directional breakout", "Each speed compares price with its recent high and low. "
-           "Positive forecasts favor longs. Negative forecasts favor shorts."),
-    "xs": ("XS · relative strength", "Subtract the universe average to compare peers. A falling coin can still be "
-           "stronger than its peers. XS can offset or reverse its trend."),
-    "pairs": ("Isolated pairs", "A BTC hedge offsets part of an altcoin’s market exposure. Multiply the alt weight "
-              "by the volatility ratio and reverse the sign. These trades stay separate."),
-    "buffering": ("Buffering", "Hold the previous weight inside the no-trade band. Outside it, trade only to the "
-                  "nearest edge. This reduces small trades."),
-    "fdm": ("FDM · forecast speeds", "Combine eligible 20, 40, 80, 160 and 320 day breakouts. The forecast "
-            "diversification multiplier offsets the dilution from averaging different signals."),
-    "vol": ("Volatility sizing", "For equal signals, more volatile coins get smaller positions. The gross cap "
-            "also limits total exposure."),
-    "regime": ("Market regime", "Direction measures the average trend. Breadth counts positive forecasts. "
-               "Dispersion measures how far signals differ. These labels only describe the market."),
+    "overview": ("Two signals combine into one buffered target",
+                 "TS follows a coin’s trend. XS compares it with peers. The buffer limits trading."),
+    "ts": ("TS follows each coin’s own trend",
+           "Each speed compares price with its recent high and low. Positive forecasts favor longs."),
+    "xs": ("XS can favor a falling coin when peers fall faster",
+           "Subtract the universe average from the trend forecast. Relative strength can reverse the trend position."),
+    "pairs": ("A BTC hedge offsets part of an altcoin’s exposure",
+              "Multiply the alt weight by the volatility ratio and reverse the sign. Pairs stay separate."),
+    "buffering": ("The buffer skips small trades",
+                  "Hold the drifted weight inside the band. Outside it, trade only to the nearest edge."),
+    "fdm": ("FDM rescales the average of eligible speeds",
+            "The forecast diversification multiplier offsets dilution when combining 20–320 day breakouts."),
+    "vol": ("Higher volatility reduces position size",
+            "For equal signals, more volatile coins get smaller weights. The gross cap limits total exposure."),
+    "regime": ("Market conditions describe the signals without changing weights",
+               "Direction is the average trend. Breadth counts positive forecasts. Dispersion measures their spread."),
 }
 
 
 async def learn_command(update, context):
     topic = context.args[0].lower() if context.args else "overview"
     topic = {"buffer": "buffering", "speeds": "fdm"}.get(topic, topic)
+    buttons = tuple(ButtonSpec(label, "learn", (key,), "primary" if topic == key else None)
+                    for label, key in (("TS", "ts"), ("XS", "xs"), ("Buffer", "buffering"), ("Speeds", "fdm")))
     if topic not in _LESSONS:
-        await _reply(update, card_header("Choose a topic", "/learn ts, xs, pairs, buffering, fdm, vol or regime"),
-                     keyboard=ui.learn_keyboard())
+        await _notice(update, "Choose a topic", "/learn ts, xs, pairs, buffering, fdm, vol or regime", buttons)
         return
     snapshot = await _snapshot(update)
     a = get_analytics(snapshot)
@@ -1019,7 +1151,7 @@ async def learn_command(update, context):
             example = f"{r.pair} · Alt {r.alt_weight:+.2%} × −{r.vol_ratio:.2f} → BTC {r.btc_weight:+.2%}"
     elif topic == "regime":
         r = a.regime()["current"]
-        example = f"{r['classification']}\nMean {fmt_num(r['direction'])} · Breadth {_points(r['breadth'])}"
+        example = f"{r['classification']}\nMean {fmt_signed(r['direction'])} · Breadth {fmt_plain(r['breadth'])}%"
     else:
         latest = a.latest
         symbol = latest.target_weight.abs().fillna(0).idxmax()
@@ -1037,22 +1169,22 @@ async def learn_command(update, context):
                 symbol = effect.where(held, 0).idxmax() if effect[held].gt(1e-8).any() else effect.idxmax()
         d = a.why_ticker(symbol)
         examples = {
-            "ts": f"Forecast {fmt_num(d['ts_forecast'])} → TS weight {d['ts_weight']:+.2%}",
-            "xs": f"TS {fmt_num(d['ts_forecast'])} · Mean {fmt_num(d['xs_universe_mean'])}\n"
+            "ts": f"Forecast {fmt_signed(d['ts_forecast'], 2)} → TS weight {d['ts_weight']:+.2%}",
+            "xs": f"TS {fmt_signed(d['ts_forecast'], 2)} · Mean {fmt_signed(d['xs_universe_mean'], 2)}\n"
                   f"XS {d['xs_weight']:+.2%} · Target {d['target_weight']:+.2%}",
-            "buffering": f"Held {d['prev_held_weight']:+.2%} · Raw {d['unbuffered_target_weight']:+.2%}\n"
+            "buffering": f"Held {d['drifted_prior_weight']:+.2%} · Raw {d['unbuffered_target_weight']:+.2%}\n"
                          f"Target {d['target_weight']:+.2%} · Band ±{d['buffer_half_width']:.2%}",
-            "fdm": f"{d['eligible_horizons_count']}/5 speeds · FDM {fmt_num(d['fdm'], False)}\nCombined {fmt_num(d['ts_forecast'])}",
-            "vol": f"Annual vol {fmt_pct(d['annual_vol'], False)} · Target {d['target_weight']:+.2%}",
+            "fdm": f"{d['eligible_horizons_count']}/5 speeds · FDM {fmt_plain(d['fdm'], 2)}\nCombined {fmt_signed(d['ts_forecast'], 2)}",
+            "vol": f"Annual vol {_pct(d['annual_vol'])}% · Target {d['target_weight']:+.2%}",
         }
-        example = f"{d['coin']} · " + examples.get(topic, d["explanation"])
-    await _reply(update, card_header(title), [esc(text), callout(example, f"Snapshot example · {snapshot.data_cutoff:%Y-%m-%d}")],
-                 ui.learn_keyboard())
+        example = f"{d['coin']} · " + examples.get(topic, f"TS {_change(d['ts_weight'])}% · XS {_change(d['xs_weight'])}% → {_change(d['target_weight'])}%")
+    await send_report(update, Report(title, _context(snapshot, label="Snapshot example"),
+                                     paragraphs=(text, example), footer=_sizing(snapshot), buttons=buttons))
 
 
 async def account_momentum_command(update, context):
     if not _is_authorized(update, sensitive_account=True):
-        await update.message.reply_text("Unauthorized.")
+        await _notice(update, "Unauthorized.")
         return
     snapshot = await _snapshot(update)
     analytics = get_analytics(snapshot)
@@ -1067,41 +1199,63 @@ async def account_momentum_command(update, context):
                 amount = abs(amount) * (1 if side == "LONG" else -1)
             totals[p["symbol"]] = totals.get(p["symbol"], 0.) + amount
     except Exception:
-        await _reply(update, card_header("Binance positions unavailable", "Check API credentials, read access and connectivity."))
+        await _notice(update, "Binance positions unavailable", "Check credentials, read access and connectivity.")
         return
-    blocks = [callout(f"Actual − model target on {_base(snapshot.manifest)} sizing capital. Aligned compares net signs.")]
-    for symbol, amount in sorted(totals.items(), key=lambda item: -abs(item[1])):
-        actual = amount / analytics.base
-        blocks.append(card_header(f"{side_dot(actual)} {clean_coin(symbol)} · {_side(actual)} · {fmt_money(amount)}"))
-        if symbol not in analytics.latest.index:
-            blocks.append("No model data.")
+    supported, unsupported = [], []
+    against = 0
+    for symbol, amount in totals.items():
+        if not amount:
             continue
-        r = analytics.latest.loc[symbol]
-        gap = actual - r.target_weight
-        blocks.append(kv_lines([
-            ("Actual / Target", f"{actual:+.2%} / {r.target_weight:+.2%}"),
-            ("Δ wt / Δ $", f"{gap:+.2%} / {fmt_money(gap*analytics.base, True)}"),
-            ("TS / XS", f"{r.trend_side} / {_side(r.xs_weight)}"),
-            ("Aligned / SR", f"{'YES' if _side(actual) == _side(r.target_weight) else 'NO'} / {_sr(r.standalone_sr)}"),
-        ]))
-    if not totals:
-        blocks.append("No open Binance futures positions were found.")
-    await _reply(update, _title(snapshot, "Binance · account vs model"), blocks)
+        actual = amount / analytics.base
+        if symbol not in analytics.latest.index:
+            unsupported.append(f"{clean_coin(symbol)} {_change(actual)}%")
+            continue
+        row = analytics.latest.loc[symbol]
+        target = row.target_weight
+        against += _side(actual) != _side(target)
+        supported.append((symbol, actual, target, target - actual))
+    supported.sort(key=lambda item: abs(item[3]), reverse=True)
+    n = len(supported)
+    tables, details = (), []
+    if n:
+        title = (f"{against} of {n} positions against the model" if against
+                 else f"All {n} positions aligned with the model")
+        tables = (_coin_table(("%", "Acct", "Model", "Trade"), (
+            (s, _change(acct), _change(model), _change(trade)) for s, acct, model, trade in supported),
+            highlight_cell=(0, 3)),)
+        signals = tuple(f"{clean_coin(s)}: TS {str(analytics.latest.at[s, 'trend_side']).lower()}, "
+                        f"XS {_side(analytics.latest.at[s, 'xs_weight']).lower()}" for s, *_ in supported)
+        details.append(DetailSection("TS / XS signals", signals))
+    elif unsupported:
+        title = "No open positions covered by the model"
+    else:
+        title = "No open Binance futures positions"
+    if unsupported:
+        details.append(DetailSection("Unsupported positions", tuple(unsupported)))
+    await send_report(update, Report(
+        title, _context(snapshot), tables=tables, details=tuple(details), footer=_sizing(snapshot),
+        buttons=(_primary("Portfolio", "portfolio"), ButtonSpec("Rebalance", "rebalance"))))
+
+
+def _fill_table(frame, metrics, caption=None):
+    rows = []
+    for key, label in metrics.items():
+        if key in frame:
+            col = pd.to_numeric(frame[key], errors="coerce")
+            rows.append((label, *(fmt_signed(v, 2) for v in (col.mean(), col.median(), col.quantile(.95)))))
+    return TableBlock(("bps", "Mean", "Med", "P95"), tuple(rows), caption=caption)
 
 
 async def execution_command(update, context):
     await _chat_action(update, ChatAction.TYPING)
-    path = Path(settings.telemetry_db_path)
     try:
-        store = ExecutionTelemetryStore(path, readonly=True)
+        store = ExecutionTelemetryStore(Path(settings.telemetry_db_path), readonly=True)
         rows = await asyncio.to_thread(store.load_records)
     except (sqlite3.Error, OSError, TypeError, ValueError, KeyError, ZeroDivisionError):
-        await _reply(update, card_header("Execution telemetry unavailable", "Check the database and schema."))
+        await _notice(update, "Execution telemetry unavailable", "Check the database and schema.")
         return
     if not rows:
-        await _reply(update, card_header("No execution fills recorded."), [
-            esc(path), "Log midnight and 01:00 UTC opens, submit mid, fill VWAP, fees and ADV tier. "
-            "Legacy fields include latency_drift_bps, execution_shortfall_bps and total_slippage_bps."])
+        await _notice(update, "No execution fills recorded yet", "01:00 UTC benchmark")
         return
     frame = pd.DataFrame(rows)
     # Old records default to midnight in the store. Never fold those synthetic
@@ -1110,75 +1264,135 @@ async def execution_command(update, context):
     midnight = pd.to_datetime(frame.midnight_open_ts, format="ISO8601", utc=True, errors="coerce")
     measured = (frame.execution_basis.eq("0100utc") & benchmark.dt.hour.eq(1) & benchmark.dt.minute.eq(0)
                 & benchmark.ne(midnight))
-    blocks = [callout("Positive bps are adverse. ADV tiers group trades by liquidity."),
-              section_header("01:00 UTC benchmark"),
-              "Overnight drift · 00:00 → 01:00 UTC\nSubmit drift · 01:00 UTC → submit\nShortfall · 01:00 UTC → fill"]
-    if not measured.any():
-        blocks.append("No measured 01:00 UTC observations.")
-    blocks.append("Legacy · midnight → submit, submit → fill and midnight → fill.")
-    for label, group in [("Overall", frame), *frame.groupby("adv_tier")]:
-        for source, metrics, sample in [
-            ("Benchmark", {"midnight_to_benchmark_bps": "Overnight", "benchmark_drift_bps": "Submit",
-                           "benchmark_shortfall_bps": "Shortfall"}, group.loc[measured.loc[group.index]]),
-            ("Legacy", {"latency_drift_bps": "Latency", "execution_shortfall_bps": "Execution",
-                        "total_slippage_bps": "Total", "fee_bps": "Fee"}, group),
-        ]:
-            if sample.empty:
-                continue
-            values = [(name, fmt_num(sample[k].mean()), fmt_num(sample[k].median()), fmt_num(sample[k].quantile(.95)))
-                      for k, name in metrics.items() if k in sample]
-            blocks.append(card_header(f"{label} · {source} · n={len(sample)}") + "\n" +
-                          mobile_table(["bps", "mean", "median", "p95"], values))
-    await _reply(update, card_header("Execution · read-only"), blocks)
+    metrics = {"midnight_to_benchmark_bps": "Overnight", "benchmark_drift_bps": "Submit",
+               "benchmark_shortfall_bps": "Shortfall"}
+    legacy = {"latency_drift_bps": "Latency", "execution_shortfall_bps": "Execution",
+              "total_slippage_bps": "Total", "fee_bps": "Fee"}
+    sample = frame.loc[measured]
+    details = []
+    if len(sample):
+        def mean(key):
+            return fmt_signed(sample[key].mean() if key in sample else None, 2)
+
+        title = (f"01:00 shortfall {mean('benchmark_shortfall_bps')} bps · "
+                 f"overnight {mean('midnight_to_benchmark_bps')} bps ({len(sample)} fills)")
+        table = _fill_table(sample, metrics)
+        details.append(DetailSection(f"Legacy midnight · {len(frame)} fills", table=_fill_table(frame, legacy)))
+    else:
+        title = f"No measured 01:00 UTC fills · {len(frame)} legacy"
+        table = _fill_table(frame, legacy, "Legacy midnight")
+    for tier, group in frame.groupby("adv_tier"):
+        subset = group.loc[measured.loc[group.index]]
+        if len(subset):
+            details.append(DetailSection(f"{tier} · 01:00 UTC · {len(subset)} fills", table=_fill_table(subset, metrics)))
+        details.append(DetailSection(f"{tier} · midnight · {len(group)} fills", table=_fill_table(group, legacy)))
+    await send_report(update, Report(title, "Execution · positive bps are adverse", tables=(table,),
+                                     details=tuple(details), footer="UTC · recorded fills · read-only"))
+
+
+def _can_refresh(update) -> bool:
+    return (_is_authorized(update, sensitive_account=True)
+            and getattr(getattr(update, "effective_chat", None), "type", None) == "private")
+
+
+_refresh_notifications: set[asyncio.Task] = set()
+
+
+async def _refresh_finished(update, job):
+    try:
+        result = await job
+        if result["status"] == "success":
+            day = fmt_short_date(result["cutoff"]).zfill(6)
+            execution = execution_label(result["execution_basis"])
+            state = "settled" if result["settled"] else "pending"
+            title = f"Refreshed through {day} · {execution} {state}"
+            detail = "Strategy A · updated targets"
+        else:
+            title = "Refresh failed — keeping prior snapshot"
+            detail = f"Strategy A · {result['error']}"
+        await send_report(update, Report(title, detail, footer="No orders placed",
+                                         buttons=(_primary("Today", "today"),)))
+    except Exception:
+        logging.getLogger(__name__).exception("Could not deliver Strategy A refresh result")
+
+
+async def refresh_command(update, context):
+    if not _can_refresh(update):
+        await _notice(update, "Unauthorized.")
+        return
+    manager = get_refresh_manager()
+    job = manager.request_refresh("manual")
+    if job is None:
+        status = manager.status()
+        await send_report(update, Report(
+            "Refresh already running",
+            f"{status['last_trigger'].capitalize()} · started {status['last_run_utc']:%H:%M} UTC",
+            footer="Strategy A", buttons=(_primary("Today", "today"),)))
+        return
+    execution = execution_label(EXECUTION_BASIS)
+    await send_report(update, Report("Refreshing Strategy A data...",
+                                     f"Pulling Binance candles, funding and {execution} opens",
+                                     footer="I’ll send the result here."))
+    # PTB waits for Application.create_task jobs before post_shutdown can stop the child.
+    notification = asyncio.create_task(_refresh_finished(update, job))
+    _refresh_notifications.add(notification)
+    notification.add_done_callback(_refresh_notifications.discard)
 
 
 async def health_command(update, context):
-    snapshot = await _snapshot(update, warn_stale=False)
+    snapshot = await _snapshot(update)
     m = snapshot.manifest
-    status = "STALE" if get_xsec20_service().is_stale(snapshot) else "FRESH"
-    execution = execution_label(m.get("execution_basis", EXECUTION_BASIS))
-    blocks = [kv_lines([("Cutoff", str(snapshot.data_cutoff.date())), ("Generated", m.get("generated_at", "n/a")),
-                        ("Universe", f"{m.get('universe_assets', '?')} · {m.get('universe_as_of') or 'n/a'}"),
-                        ("Config", m.get("config_id", CONFIG_ID)),
-                        ("Refresh fallback", "yes" if m.get("refresh_error") else "no")])]
+    execution = _execution(snapshot)
+    date = fmt_short_date(snapshot.data_cutoff)
     coverage = m.get("exec_0100utc_coverage")
-    if isinstance(coverage, dict):
-        blocks.extend([section_header("01:00 UTC coverage"), kv_lines([
-            ("Exact", f"{fmt_pct(coverage.get('exact_fraction'), False)} · {coverage.get('exact', '?')}/{coverage.get('required', '?')}"),
-            ("Daily fallback", coverage.get("daily_fallback", "?")), ("Missing final", len(coverage.get("missing_final", [])))])])
-    elif coverage is not None:
-        blocks.append(esc(f"01:00 UTC coverage {coverage}"))
-    if m.get("incomplete_final_open"):
-        settlement = execution.replace(":00 UTC", ":05 UTC")
-        blocks.append(callout(f"Targets ready for {execution}. Returns settle after {settlement}.", "Final open pending"))
-    elif "incomplete_final_open" in m:
-        blocks.append("Final open complete · returns settled")
-    await _reply(update, _title(snapshot, "Snapshot health", status), blocks)
+    coverage = coverage if isinstance(coverage, dict) else {}
+    exact = _pct(coverage.get("exact_fraction"))
+    missing = len(coverage.get("missing_final", []))
+    stale = _stale(snapshot)
+    pending = m.get("incomplete_final_open") or missing
+    if stale:
+        title = f"STALE · Cutoff {date}"
+    elif pending:
+        title = f"PENDING · {execution} settles after {execution[:2]}:05"
+    else:
+        title = f"Cutoff {date} · {execution} settled · {exact}% exact"
+    rows = [("Cutoff", str(snapshot.data_cutoff.date())), ("Exact 01:00 %", exact),
+            ("Fallback days", str(coverage.get("daily_fallback", ui.DASH_RICH))),
+            ("Universe", str(m.get("universe_assets", len(snapshot.latest)))), ("Config", m.get("config_id", CONFIG_ID))]
+    if missing:
+        rows.append(("Missing final", str(missing)))
+    if m.get("refresh_error"):
+        rows.append(("Fallback used", "yes"))
+    status = get_refresh_manager().status()
+    if status["enabled"]:
+        rows.append(("Next refresh", status["next_run_utc"].strftime("%H:%M UTC")))
+    if status["last_error"]:
+        rows.append(("Last error", status["last_error"][:20]))
+    buttons = [_primary("Today", "today"), ButtonSpec("Model", "model")]
+    if (stale or pending) and _can_refresh(update):
+        buttons.append(ButtonSpec("Refresh", "refresh"))
+    await send_report(update, Report(
+        title, f"Strategy A · {date}", tables=(TableBlock(("Check", "Value"), tuple(rows)),),
+        footer=_sizing(snapshot), buttons=tuple(buttons)))
 
 
 async def manual_command(update, context):
-    blocks = [
-        "Use /commands or type them in private chat. All views are read-only.",
-        section_header("Signals"),
-        "/why ETH full · explain a target\n/speeds ETH 120d · five forecasts\n/eligibility ETH or /elig · rule gates\n"
-        "/conflicts 10 · opposing sleeves\n/changes 10 7d · target drivers\n/distribution 180d · breadth\n"
-        "/bc ETH 6m · /mc · /chart_breakout\n/mom_sig_str · /breakout_sig_str\n/mom_sig_sr · /breakout_sig_sr\n"
-        "Both families also take l1, eth_beta, sol_beta, meme, sr_100 or str_100 as suffixes.",
-        section_header("Portfolio"),
-        "/portfolio usd 1y · share or usd\n/rebalance · preview trades\n/risk share 1y · exposures\n"
-        "/diversification or /div · risk shares\n/portfolio_momo · /portfolio_breakout\nCompare Binance positions.",
-        section_header("Performance"),
-        "/performance 1y BTC · benchmark\n/sleeves 90d · TS, XS and total\n/pairs · /breakout_pairs · separate\n"
-        "/attribution or /attr ETH 30d\nTry ticker, sector, strategy or drawdown instead of a coin.",
-        section_header("Research"),
-        "/model · settings and samples\n/forward · post-freeze tracking\n/regime 90d · market conditions\n"
-        "/replay ETH YYYY-MM-DD\n/speeds perf 1y · horizon results\n/learn · ts, xs, pairs, buffering, fdm, vol, regime",
-        section_header("Operations"),
-        "/today · daily briefing\n/health · freshness and coverage\n/execution · benchmark and fills\n/manual or /help · this guide",
-        callout("Use 7d, 12w, 6m, 1y or all. Counts range from 1 to 25. Append legacy to signal, chart, "
-                "pairs or account commands for the previous engine when its files exist."),
-    ]
-    await _reply(update, card_header("Strategy A · Command guide"), blocks, ui.help_keyboard())
+    table = TableBlock(("Area", "Commands"), (
+        ("Daily", "today health refresh"), ("Explain", "why speeds elig replay"),
+        ("Portfolio", "portfolio rebalance"), ("Performance", "perf attr sleeves div"),
+        ("Research", "model forward learn")), aligns=("right", "left"))
+    await send_report(update, Report(
+        "Strategy A commands · type with or without /", "Private chat · /help or /manual",
+        tables=(table,), details=(
+            DetailSection("Lookbacks & examples", ("Use 7d, 12w, 6m, 1y or all. Counts range from 1 to 25.",
+                "/perf 1y BTC or /performance 1y BTC · /attr sector 30d · /speeds perf 1y",
+                "/bc ETH 6m · /why ETH full · /replay ETH YYYY-MM-DD · /conflicts · /changes · /distribution",
+                "/portfolio usd · /risk 1y · /portfolio_momo · /portfolio_breakout · /regime · /pairs · /execution")),
+            DetailSection("Signal families & sector suffixes", (
+                "Use mom_ or breakout_ with sig_str, sig_sr, l1, eth_beta, sol_beta, meme, sr_100 or str_100.",)),
+            DetailSection("Legacy engine", ("Append legacy to signal, chart, pair or account commands.",))),
+        footer="Private /refresh updates data · no orders", buttons=(_primary("Today", "today"), ButtonSpec("Portfolio", "portfolio"),
+            ButtonSpec("Perf 1y", "perf", ("1y",)), ButtonSpec("Learn", "learn"))))
 
 
 _CALLBACK_LOCK = Lock()
@@ -1212,10 +1426,17 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         "elig": eligibility_command, "risk": risk_command, "replay": replay_command, "chart": ticker_chart_command,
         "portfolio": portfolio_command, "rebalance": rebalance_command, "sleeves": sleeves_command,
         "regime": regime_command, "conflicts": conflicts_command, "forward": forward_command,
+        "model": model_command, "pairs": pairs_command, "account": account_momentum_command,
+        "refresh": refresh_command,
         "help": manual_command, "today": today_command, "learn": learn_command, "diversification": diversification_command,
     }
     try:
         action, args = ui.decode_cb(query.data if isinstance(query.data, str) else "")
+        expanded = action == "all"
+        if expanded:
+            if args not in (["portfolio", "usd"], ["portfolio", "share"], ["rebalance"], ["conflicts"]):
+                raise ValueError
+            action, *args = args
         if action not in commands or not hasattr(query.message, "reply_text"):
             raise ValueError
         if action == "attr":
@@ -1224,8 +1445,15 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         elif action == "learn":
             valid = not args or (len(args) == 1 and args[0] in {*_LESSONS, "buffer", "speeds"})
         elif action == "portfolio":
-            valid = args in ([], ["usd"], ["share"])
-        elif action in {"why", "speeds", "perf", "elig", "risk", "replay", "chart"}:
+            valid = not args or (args[0] in {"usd", "share"} and
+                                 (len(args) == 1 or len(args) == 2 and lookback_token(args[1])))
+        elif action in {"sleeves", "diversification"}:
+            valid = not args or len(args) == 1 and lookback_token(args[0])
+        elif action in {"elig", "risk"}:
+            valid = len(args) <= 1
+        elif action == "speeds":
+            valid = len(args) == 1 or len(args) == 2 and args[0] == "perf" and lookback_token(args[1])
+        elif action in {"why", "perf", "replay", "chart"}:
             valid = len(args) == 1
         else:
             valid = not args
@@ -1234,14 +1462,21 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     except ValueError:
         await query.answer("Button expired — re-run the command.", show_alert=False)
         return
+    if ((action == "account" and not _is_authorized(update, sensitive_account=True))
+            or (action == "refresh" and not _can_refresh(update))):
+        await query.answer("Unauthorized.")
+        return
     duplicate = _duplicate_callback(update, query)
     await query.answer()
     if duplicate:
         return
     view = SimpleNamespace(message=query.message, effective_message=query.message,
+                           effective_user=getattr(update, "effective_user", None),
                            effective_chat=getattr(update, "effective_chat", None))
     options = SimpleNamespace(args=args)
-    if action == "risk":
+    if expanded:
+        await commands[action](view, options, expanded=True)
+    elif action == "risk" and args and not lookback_token(args[0]):
         await risk_command(view, options, symbol=args[0])
     else:
         await commands[action](view, options)

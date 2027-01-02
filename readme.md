@@ -1,6 +1,6 @@
 # momo_bot_local
 
-The Telegram bot runs **Strategy A, Two-Sleeve Continuous Breakout (20–320d)**. The directional time-series sleeve (TS) and continuous demeaned cross-sectional sleeve (XS) combine into one buffered target. All commands are analytical and read-only. The bot never places orders.
+The Telegram bot runs **Strategy A, Two-Sleeve Continuous Breakout (20–320d)**. The directional time-series sleeve (TS) and continuous demeaned cross-sectional sleeve (XS) combine into one buffered target. The bot updates market data and reports model positions. It never places orders.
 
 ### Setup
 
@@ -29,7 +29,7 @@ The default configuration ID is `0e6f40858ae684e9e218`. Changing the engine, exe
 
 ### Run and use the bot
 
-With market inputs and a current snapshot in place, start the bot with `python mom_break_bot.py`. Commands work with or without a slash in private chat. Start with `/today` for a daily briefing and navigation. Try `/why ETH full`, then use the ticker buttons to explore forecasts, eligibility, performance, contribution, risk, replay and charts. Lookbacks accept days, weeks, 30-day months, 365-day years and `all`.
+With market inputs and a current snapshot in place, start the bot with `python mom_break_bot.py`. Commands work with or without a slash in private chat. Start with `/today` for a daily briefing and navigation. Try `/why ETH full`, then tap Speeds, Chart, Replay or Contrib. Lookbacks accept days, weeks, 30-day months, 365-day years and `all`.
 
 - `/speeds ETH` shows the five forecasts. `/speeds perf 1y` compares horizon returns and leave-one-out Sharpe. `/eligibility` (`/elig`) checks rule gates. `/conflicts` highlights opposing signals. `/replay ETH` selects a flip or major change, or accepts a date.
 - `/attribution` (`/attr`) switches between ticker, sector, strategy and drawdown views. Try `/attr ETH 6m` for one coin. `/diversification` (`/div`) reports effective bets. `/regime` is observational. `/learn` explains the methodology with current examples.
@@ -39,19 +39,37 @@ With market inputs and a current snapshot in place, start the bot with `python m
 - `/portfolio` displays netted targets and sleeve exposure. `/rebalance` compares held model weights with buffered targets. `/portfolio_momo` and `/portfolio_breakout` compare live Binance positions with TS, XS and the net target.
 - `/sleeves` reports TS and XS gross performance, netted total and the separate pairs sidecar. `/pairs` and `/breakout_pairs` show five hindsight-selected BTC crosses with high ZEC concentration. The pairs book stays out of primary sizing and trades.
 - `/execution` reads SQLite without migration. It separates overnight drift (00:00 → 01:00 UTC), 01:00 UTC benchmark-to-submit drift and benchmark-to-fill shortfall from legacy midnight-based metrics by ADV tier.
-- `/performance`, `/risk`, `/distribution` and `/changes` provide historical analytics. `/model` and `/health` report settings and freshness. Use `/manual`, `/help`, the [interactive HTML bot documentation](docs/strategy_a_bot_documentation.html), or the [Markdown command manual](docs/telegram_bot_manual.md).
+- `/performance` (alias `/perf`, for example `/perf 1y BTC`), `/risk`, `/distribution` and `/changes` provide historical analytics. `/model` and `/health` report settings and freshness. Use `/manual`, `/help`, the [interactive HTML bot documentation](docs/strategy_a_bot_documentation.html), or the [Markdown command manual](docs/telegram_bot_manual.md).
 
 All breakout commands register even without legacy files. Add `legacy` to a signal, account, pair or ticker command to request the previous engine. It needs the corresponding price and parameter files or a supported parameter bundle. Legacy pairs also need `MOMO_BREAKOUT_PAIRS_PARAMS_PATH`. Missing files produce a notice and a Strategy A response.
 
 ### Refresh and publish
 
-Refresh completed candles, quote volume, funding and execution opens, then rebuild the schema 3 runtime in `data_store/xsec20_runtime` with
+While `mom_break_bot.py` runs, Strategy A starts a refresh at **00:03 UTC (08:03 SGT)** to prepare targets from the completed daily candle before the 01:00 UTC execution open. The **01:06 UTC (09:06 SGT)** refresh collects the execution opens after the five-minute settlement window. These are start times. Check `/health` for the cutoff, settlement, next run and any outstanding error. While `incomplete_final_open` is true, the final net and gross returns are unavailable.
+
+On startup the bot catches up missing, unreadable or stale snapshots and pending opens past settlement. Automatic attempts time out after 30 minutes each and retry twice, five minutes apart. Send `/refresh` or `refresh` for a single immediate attempt, even with scheduling disabled. The bot replies when it starts and finishes. Overlapping requests report the active run. Only private chats can request a refresh. Set `MOMO_TELEGRAM_ALLOWED_USER_IDS` to restrict access. Without allowlists any private user can trigger this work.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MOMO_AUTO_REFRESH_ENABLED` | `true` | Enable the scheduler and startup check |
+| `MOMO_AUTO_REFRESH_TIMES_UTC` | `00:03,01:06` | Comma-separated daily UTC times in HH:MM format |
+| `MOMO_AUTO_REFRESH_ON_STARTUP` | `true` | Catch up at startup when needed |
+| `MOMO_AUTO_REFRESH_TIMEOUT_SECONDS` | `1800` | Timeout per child process |
+| `MOMO_AUTO_REFRESH_RETRY_DELAY_SECONDS` | `300` | Delay between automatic attempts |
+| `MOMO_AUTO_REFRESH_MAX_RETRIES` | `2` | Extra attempts per automatic run |
+| `MOMO_AUTO_REFRESH_PUBLISH_DASHBOARD` | `false` | Attempt publication after local success |
+| `MOMO_DASHBOARD_BASE_URL` | `https://acausal-cross-asset-dashboard.onrender.com` | Destination for optional publication |
+| `MOMO_DASHBOARD_ENV_FILE` | unset | Private file containing `RENDER_DATA_UPLOAD_TOKEN` |
+
+The bot shares `data_store/dashboard_publish.lock` with the combined dashboard runner. Automatic attempts retry if the lock is busy. Publication errors are logged separately and leave the local refresh successful. Keep optional publication disabled if another job handles delivery.
+
+For a standalone rebuild with other producers idle, refresh completed candles, quote volume, funding and execution opens and rebuild the schema 3 runtime in `data_store/xsec20_runtime` with
 
 ```bash
 python scripts/refresh_xsec20_snapshot.py
 ```
 
-The existing runtime and script names are retained for compatibility. The refresh uses historical 01:00 UTC seed prices and new hourly observations. Check `health` for exact open coverage and daily fallback counts. Targets can be available before the next open settles. While `incomplete_final_open` is true, the last net and gross returns are unavailable. Run the combined refresh and publish job again after 01:05 UTC to replace a pending snapshot once the open is available.
+The refresh uses historical 01:00 UTC seed prices and new hourly observations. Check `/health` for exact open coverage and daily fallback counts.
 
 Run `python scripts/refresh_xsec20_snapshot.py --refresh-universe` separately for monthly maintenance.
 Daily refresh keeps the current universe pinned. The combined runner prints a warning when
@@ -159,4 +177,5 @@ python -m pytest -q
 
 ### Notes
 - Do **not** commit `.env` (it contains secrets); `.gitignore` excludes it.
-- Strategy A uses 34-column mobile tables, paginated cards, cached snapshot analytics and a six-hour exchange rules cache. Matplotlib Agg renders charts directly into a bounded in-memory PNG cache. Legacy commands may write to `./charts/` and `./momo_charts/`.
+- Strategy A uses native Bot API 10.1+ Rich Messages by default, with expandable tables and styled keyboards of up to four buttons. If rich delivery fails, the bot automatically sends 34-column ASCII monospace tables. Set `MOMO_TELEGRAM_RICH_MESSAGES=false` to force fallback. Tap Show all for paginated portfolio, rebalance or conflict lists.
+- Strategy A caches snapshot analytics and uses a six-hour exchange rules cache. Matplotlib Agg renders charts directly into a bounded in-memory PNG cache. Legacy commands may write to `./charts/` and `./momo_charts/`.
