@@ -3,8 +3,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
+import sqlite3
 import sys
 import time
 import tempfile
@@ -12,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
+import numpy as np
 import pandas as pd
 import requests
 from dotenv import load_dotenv
@@ -26,9 +29,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from momo_bot.analytics import get_analytics
 from momo_bot.candles import expected_last_complete_open_time
 from momo_bot.config import settings
-from momo_bot.xsec20 import CONFIG_ID, MODEL
+from momo_bot.execution_telemetry import ExecutionTelemetryStore, _summary as _fill_stats
+from momo_bot.xsec20 import CONFIG_ID, HORIZONS, MODEL, SLIPPAGE_BPS, XSecSnapshot
 
 RUNTIME_REQUIRED = (
     "manifest.json",
@@ -36,7 +41,7 @@ RUNTIME_REQUIRED = (
     "portfolio_daily.parquet",
     "standalone_sr.parquet",
 )
-RUNTIME_OPTIONAL = ("isolated_pairs.parquet",)
+RUNTIME_OPTIONAL = ("isolated_pairs.parquet", "horizon_diagnostics.parquet")
 
 
 def _runtime_files(runtime):
@@ -181,6 +186,131 @@ def _validate_runtime(runtime: Path) -> dict[str, object]:
     return manifest
 
 
+def _json_ready(value):
+    if isinstance(value, dict):
+        return {str(key): _json_ready(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float):
+        return round(value, 6) if math.isfinite(value) else None
+    return value
+
+
+def _write_summary(path: Path, payload: dict) -> None:
+    path.write_text(json.dumps(_json_ready(payload), allow_nan=False, separators=(",", ":")), encoding="utf-8")
+
+
+def _buffer_daily(panel: pd.DataFrame, target: pd.Series) -> list[dict]:
+    prior = panel["drifted_prior_weight"]
+    raw = (panel["unbuffered_target"] - prior).abs()
+    suppressed = panel["buffer_suppressed"].astype(bool)
+    daily = pd.DataFrame({
+        "unbuffered_turnover": raw,
+        "buffered_turnover": (target - prior).abs(),
+        "suppressed_count": suppressed.astype(int),
+        "suppressed_notional_frac": raw.where(suppressed, 0.0),
+        "active_count": panel["active"].astype(int),
+    }).groupby(level="timestamp").sum(min_count=1)
+    daily["turnover_saved"] = (daily.unbuffered_turnover - daily.buffered_turnover).clip(lower=0)
+    daily.index = daily.index.strftime("%Y-%m-%d")
+    return daily.reset_index().to_dict("records")
+
+
+def _horizon_summary(runtime: Path, manifest: dict) -> dict:
+    # Read the staged copy so a concurrent refresh cannot mix two snapshots.
+    panel = pd.read_parquet(runtime / "horizon_diagnostics.parquet")
+    if panel.attrs.get("generated_at", manifest["generated_at"]) != manifest["generated_at"]:
+        raise ValueError("Horizon diagnostics belong to a different runtime")
+    if "timestamp" in panel:
+        panel["timestamp"] = pd.to_datetime(panel["timestamp"])
+        panel = panel.set_index(["timestamp", "symbol"])
+    # Only legacy panels without forward returns need the ticker price history.
+    columns = ["timestamp", "symbol", "target_weight"] if "execution_return" in panel else None
+    ticker = pd.read_parquet(runtime / "ticker_history.parquet", columns=columns)
+    ticker["timestamp"] = pd.to_datetime(ticker["timestamp"])
+    ticker = ticker.set_index(["timestamp", "symbol"]).sort_index()
+    if not panel.index.equals(ticker.index):
+        panel = panel.sort_index()
+        if not panel.index.equals(ticker.index):
+            raise ValueError("Horizon diagnostics do not match runtime ticker rows")
+    portfolio = pd.read_parquet(runtime / "portfolio_daily.parquet", columns=["timestamp", "net_return"])
+    portfolio["timestamp"] = pd.to_datetime(portfolio["timestamp"])
+    snapshot = XSecSnapshot(
+        manifest=manifest, ticker_history=ticker, portfolio=portfolio.set_index("timestamp").sort_index(),
+        standalone_sr=pd.read_parquet(runtime / "standalone_sr.parquet").set_index("symbol")["standalone_sr"],
+        diagnostics={"horizon_diagnostics": panel},
+    )
+    analytics = get_analytics(snapshot)
+    performance = {}
+    for label, days in (("365d", 365), ("all", None)):
+        report = analytics.speeds_performance(days)
+        performance[label] = {
+            "horizons": report["horizons"],
+            "correlation_matrix": report["correlation_matrix"].to_dict(orient="index"),
+        }
+    eligibility = analytics.eligibility_universe()
+    return {
+        "schema_version": 1, "generated_at": manifest["generated_at"], "data_cutoff": manifest["data_cutoff"],
+        "horizons": HORIZONS, "performance": performance,
+        "eligibility": {
+            "universe_size": eligibility["universe_size"], "avg_fdm": eligibility["avg_fdm"],
+            "counts": eligibility["counts"],
+            "cost_gated_counts": {h: len(rows) for h, rows in eligibility["cost_gated"].items()},
+            "history_gated_counts": {h: len(rows) for h, rows in eligibility["history_gated"].items()},
+        },
+        "buffer_daily": _buffer_daily(panel, ticker["target_weight"]),
+    }
+
+
+def _execution_stats(rows: list[dict]) -> dict:
+    legacy = _fill_stats(rows)
+    benchmark = _fill_stats([row for row in rows if row["measured_0100"]])
+    return {
+        "benchmark": {
+            "count": benchmark["count"],
+            "overnight_drift_bps": benchmark["midnight_to_benchmark_bps"],
+            "submit_drift_bps": benchmark["benchmark_drift_bps"],
+            "benchmark_shortfall_bps": benchmark["benchmark_shortfall_bps"],
+        },
+        "legacy": {key: legacy[key] for key in (
+            "count", "latency_drift_bps", "execution_shortfall_bps", "total_slippage_bps", "fee_bps"
+        )},
+    }
+
+
+def _execution_summary(root: Path) -> dict | None:
+    path = Path(settings.telemetry_db_path)
+    if path == ROOT / "data_store/execution_telemetry.sqlite":
+        path = path.relative_to(ROOT)
+    path = root / path
+    if not path.is_file() or not path.stat().st_size:
+        return None
+    try:
+        rows = ExecutionTelemetryStore(path, readonly=True).load_records()
+    except sqlite3.DatabaseError as exc:
+        if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_NOTADB:
+            return None
+        raise
+    if not rows:
+        return None
+    # Older records can have a synthetic midnight benchmark even with a 01:00 basis.
+    midnight = pd.to_datetime([r["midnight_open_ts"] for r in rows], utc=True, format="ISO8601", errors="coerce")
+    benchmark = pd.to_datetime([r["benchmark_open_ts"] for r in rows], utc=True, format="ISO8601", errors="coerce")
+    measured = (midnight == midnight.normalize()) & (benchmark == midnight + pd.Timedelta(hours=1))
+    tiers = {}
+    for row, valid in zip(rows, measured):
+        row["measured_0100"] = row["execution_basis"] == "0100utc" and valid
+        tiers.setdefault(row["adv_tier"], []).append(row)
+    overall = _execution_stats(rows)
+    return _json_ready({
+        "schema_version": 1, "total_fills": len(rows), "measured_0100_fills": overall["benchmark"]["count"],
+        "modeled_slippage_bps": SLIPPAGE_BPS, "overall": overall,
+        "by_adv_tier": {tier: _execution_stats(group) for tier, group in tiers.items()},
+    })
+
+
 def _build_research_extracts(source: Path, destination: Path) -> list[str]:
     written: list[str] = []
     configurations_path = source / "tested_configurations.parquet"
@@ -250,20 +380,23 @@ def validate_bundle(bundle: Path) -> dict[str, object]:
     manifest = json.loads((bundle / "bundle_manifest.json").read_text(encoding="utf-8"))
     if manifest.get("schema_version") != 1 or manifest.get("version") != bundle.name:
         raise ValueError("Invalid immutable bundle identity")
+    actual = {path.relative_to(bundle).as_posix() for path in bundle.rglob("*") if path.is_file()}
+    actual.discard("bundle_manifest.json")
     declared = set()
     for row in manifest["files"]:
         relative = str(row["path"])
         path = (bundle / relative).resolve()
         if bundle.resolve() not in path.parents or relative in declared:
             raise ValueError(f"Unsafe or duplicate bundle path: {relative}")
+        if relative not in actual:
+            raise ValueError(f"Missing bundle file: {relative}")
         declared.add(relative)
         if path.stat().st_size != int(row["size"]) or _sha256(path) != row["sha256"]:
             raise ValueError(f"Immutable bundle content changed: {relative}")
     if not {f"xsec20/{name}" for name in RUNTIME_REQUIRED}.issubset(declared):
         raise ValueError("Bundle omits required runtime files")
-    for name in RUNTIME_OPTIONAL:
-        if (bundle / "xsec20" / name).is_file() and f"xsec20/{name}" not in declared:
-            raise ValueError(f"Undeclared optional runtime file: {name}")
+    if actual != declared:
+        raise ValueError(f"Undeclared bundle files: {sorted(actual - declared)}")
     runtime = _validate_runtime(bundle / "xsec20")
     for key in ("config_id", "model", "data_cutoff"):
         if manifest.get(key) != runtime.get(key):
@@ -271,12 +404,26 @@ def validate_bundle(bundle: Path) -> dict[str, object]:
     return manifest
 
 
+def _extracts_match(runtime: Path, copied: Path, execution: dict | None) -> bool:
+    diagnostics = (runtime / "horizon_diagnostics.parquet").is_file()
+    if diagnostics != (copied / "horizon_summary.json").is_file():
+        return False
+    path = copied / "execution_summary.json"
+    if not path.is_file():
+        return execution is None
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    return isinstance(previous, dict) and bool(previous.pop("generated_at", None)) and previous == execution
+
+
 def find_current_bundle(root: Path = ROOT, output_root: Path | None = None) -> Path | None:
     exports = output_root or root / "data_store/dashboard_exports"
+    runtime = root / "data_store/xsec20_runtime"
+    execution = _execution_summary(root)
     for candidate in sorted(exports.glob("*/bundle_manifest.json"), reverse=True):
         try:
-            runtime = root / "data_store/xsec20_runtime"
             copied = candidate.parent / "xsec20"
+            if not _extracts_match(runtime, copied, execution):
+                continue
             if _runtime_files(runtime) != _runtime_files(copied) or any(
                 _sha256(runtime / name) != _sha256(copied / name) for name in _runtime_files(runtime)
             ):
@@ -292,10 +439,20 @@ def build_bundle(*, root: Path = ROOT, output_root: Path | None = None, version:
     runtime = root / "data_store/xsec20_runtime"
     runtime_manifest = _validate_runtime(runtime)
     generated = pd.Timestamp(str(runtime_manifest["generated_at"]))
+    automatic = version is None
     version = version or generated.strftime("%Y%m%dT%H%M%SZ")
     if not version or version in {".", ".."} or "/" in version or "\\" in version:
         raise ValueError("Invalid immutable snapshot version")
+    execution = _execution_summary(root)
     destination = (output_root or root / "data_store/dashboard_exports") / version
+    # An existing timestamp may predate the extracts or have fewer fills.
+    # Never overwrite it or silently change an explicitly requested version.
+    base_version = version
+    revision = 0
+    while automatic and destination.exists() and not _extracts_match(runtime, destination / "xsec20", execution):
+        revision += 1
+        version = f"{base_version}-diag{revision}"
+        destination = destination.with_name(version)
     if destination.exists():
         validate_bundle(destination)
         if _runtime_files(runtime) != _runtime_files(destination / "xsec20"):
@@ -303,6 +460,8 @@ def build_bundle(*, root: Path = ROOT, output_root: Path | None = None, version:
         for name in _runtime_files(runtime):
             if _sha256(runtime / name) != _sha256(destination / "xsec20" / name):
                 raise ValueError(f"Version {version} already exists with different runtime content")
+        if not _extracts_match(runtime, destination / "xsec20", execution):
+            raise ValueError(f"Version {version} already exists with different diagnostics")
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
     final_destination = destination
@@ -313,6 +472,13 @@ def build_bundle(*, root: Path = ROOT, output_root: Path | None = None, version:
         copied_runtime = _validate_runtime(destination / "xsec20")
         if copied_runtime != runtime_manifest:
             raise ValueError("Runtime changed during immutable export creation")
+        staged = destination / "xsec20"
+        if (staged / "horizon_diagnostics.parquet").is_file():
+            _write_summary(staged / "horizon_summary.json", _horizon_summary(staged, copied_runtime))
+        if execution is not None:
+            _write_summary(staged / "execution_summary.json", {
+                **execution, "generated_at": datetime.now(timezone.utc).isoformat(),
+            })
 
         research = root / "data_store/crypto_momentum_research/complete_results"
         copied_research: list[str] = []
