@@ -1,17 +1,29 @@
 """Small Telegram HTML building blocks. Pass raw text except to paginate_html."""
 from __future__ import annotations
 
+import hashlib
 import html
+import logging
 import math
 import re
 import secrets
 import unicodedata
 from collections import OrderedDict
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
 from threading import Lock
 from typing import Any
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.constants import ParseMode
+
+from momo_bot.config import settings
+
+
+logger = logging.getLogger(__name__)
+DASH_RICH = "–"
+DASH_ASCII = "-"
 
 
 def _width(char: str) -> int:
@@ -64,6 +76,62 @@ def _number(value: Any) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return number if math.isfinite(number) else None
+
+
+def _fixed(val: Any, decimals: int, signed: bool, ascii_only: bool) -> str:
+    value = _number(val)
+    if value is None:
+        return DASH_ASCII if ascii_only else DASH_RICH
+    if round(value, decimals) == 0:
+        return f"{0:.{decimals}f}"
+    return f"{value:{'+' if signed else ''}.{decimals}f}"
+
+
+def fmt_signed(val, decimals=1, *, ascii_only=False) -> str:
+    """Signed positions, trades and changes, in the caller's chosen units."""
+    return _fixed(val, decimals, True, ascii_only)
+
+
+def fmt_plain(val, decimals=1, *, ascii_only=False) -> str:
+    return _fixed(val, decimals, False, ascii_only)
+
+
+def fmt_dollars(val, *, signed=False, ascii_only=False) -> str:
+    value = _number(val)
+    if value is None:
+        return DASH_ASCII if ascii_only else DASH_RICH
+    if round(value) == 0:
+        return "$0"
+    sign = "-" if value < 0 else "+" if signed else ""
+    amount = abs(value)
+    for suffix in ("", "k", "m", "b", "t"):
+        rounded = round(amount, 1 if suffix else 0)
+        if rounded < 1000 or suffix == "t":
+            return f"{sign}${rounded:.1f}".removesuffix(".0") + suffix
+        amount /= 1000
+
+
+def fmt_short_date(ts, *, include_year=False) -> str:
+    try:
+        day = date.fromisoformat(str(ts)[:10])
+    except ValueError:
+        return DASH_RICH
+    month = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[day.month - 1]
+    return f"{day.day} {month}" + (f" {day:%y}" if include_year else "")
+
+
+def _ascii_text(value: Any) -> str:
+    text = _inline(value).translate(str.maketrans("–—−·", "---/"))
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    printable = "".join(c for c in folded if c.isprintable()).strip()
+    if printable or not text:
+        return printable
+    return "SYM-" + hashlib.sha1(text.encode()).hexdigest()[:4].upper()
+
+
+def ascii_coin(symbol: str, max_width: int = 8) -> str:
+    raw = re.sub("USDT$", "", _inline(symbol), flags=re.I)
+    return _ascii_text(raw)[:max(0, max_width)]
 
 
 def side_dot(value_or_side) -> str:
@@ -147,11 +215,17 @@ def callout(text: str, title: str | None = None) -> str:
 def mobile_table(headers: Sequence[str], rows: Sequence[Sequence[str]], *,
                  aligns: Sequence[str] | None = None, max_width: int = 34) -> str:
     """Fit cells before HTML escaping. Right-aligned columns have width priority."""
+    lines = _table_lines(headers, rows, aligns, max_width)
+    return "<pre>" + esc("\n".join(lines)) + "</pre>"
+
+
+def _table_lines(headers, rows, aligns, max_width, *, ascii_only=False) -> list[str]:
     n = len(headers)
     if not n or max_width < 1:
         raise ValueError("Need column headings and a positive width")
     aligns = aligns or ["left", *(["right"] * (n - 1))]
-    data = [[_inline(cell) for cell in row] for row in (headers, *rows)]
+    normalize = _ascii_text if ascii_only else _inline
+    data = [[normalize(cell) for cell in row] for row in (headers, *rows)]
     if len(aligns) != n or any(len(row) != n for row in data):
         raise ValueError("Table rows and alignments must match the headings")
     widths = [max(1, max(map(display_width, col))) for col in zip(*data)]
@@ -169,8 +243,10 @@ def mobile_table(headers: Sequence[str], rows: Sequence[Sequence[str]], *,
     lines = [truncate_display(space.join(pad_display(cell, w, a)
                                         for cell, w, a in zip(row, widths, aligns)), max_width)
              for row in data]
-    lines.insert(1, "─" * display_width(lines[0]))
-    return "<pre>" + esc("\n".join(lines)) + "</pre>"
+    if ascii_only:
+        lines = [line.replace("…", "~") for line in lines]
+    lines.insert(1, ("-" if ascii_only else "─") * display_width(lines[0]))
+    return lines
 
 
 def card_list(items: Sequence[dict]) -> list[str]:
@@ -388,3 +464,251 @@ def portfolio_keyboard(unit: str = "share") -> InlineKeyboardMarkup:
 def attribution_keyboard(days_label: str = "30d") -> InlineKeyboardMarkup:
     return _keyboard([(label, "attr", mode, days_label) for label, mode in (
         ("Tickers", "ticker"), ("Sectors", "sector"), ("Strategy", "strategy"), ("Drawdown", "drawdown"))])
+
+
+@dataclass(frozen=True)
+class ButtonSpec:
+    label: str
+    action: str
+    args: tuple[str, ...] = ()
+    style: str | None = None
+
+    def __post_init__(self):
+        if self.style not in (None, "primary", "success", "danger"):
+            raise ValueError("Unknown Telegram button style")
+
+
+@dataclass(frozen=True)
+class TableBlock:
+    headers: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+    aligns: tuple[str, ...] = ()
+    caption: str | None = None
+    highlight_row: int | None = None
+    highlight_cell: tuple[int, int] | None = None
+    striped: bool = True
+    compact: bool = True
+    max_rows: int = 12
+    overflow_summary: str | None = None
+    ascii_rows: tuple[tuple[str, ...], ...] | None = None
+
+    def __post_init__(self):
+        n = len(self.headers)
+        if not 1 <= n <= 5 or self.max_rows < 1:
+            raise ValueError("Expected 1–5 columns and a positive row limit")
+        if not self.aligns:
+            object.__setattr__(self, "aligns", ("left",) + ("right",) * (n - 1))
+        if len(self.aligns) != n or any(a not in ("left", "center", "right") for a in self.aligns):
+            raise ValueError("Invalid column alignments")
+        if any(len(row) != n for row in self.rows):
+            raise ValueError("Table rows must match the headings")
+        if self.ascii_rows is not None and (
+            len(self.ascii_rows) != len(self.rows) or any(len(row) != n for row in self.ascii_rows)
+        ):
+            raise ValueError("ASCII rows must match the rich table")
+        if self.highlight_row is not None:
+            if self.highlight_cell is not None or not 0 <= self.highlight_row < len(self.rows):
+                raise ValueError("Highlight one valid row or one cell")
+        if self.highlight_cell is not None:
+            row, col = self.highlight_cell
+            if not (0 <= row < len(self.rows) and 0 <= col < n):
+                raise ValueError("Highlight cell is outside the table")
+
+
+@dataclass(frozen=True)
+class DetailSection:
+    summary: str
+    paragraphs: tuple[str, ...] = ()
+    table: TableBlock | None = None
+
+
+def _validate_buttons(buttons: Sequence[ButtonSpec]) -> None:
+    if len(buttons) > 4:
+        raise ValueError("At most four report buttons are allowed")
+    if sum(b.style == "primary" for b in buttons) > 1:
+        raise ValueError("At most one primary button is allowed")
+
+
+@dataclass(frozen=True)
+class Report:
+    takeaway: str
+    context: str = ""
+    paragraphs: tuple[str, ...] = ()
+    tables: tuple[TableBlock, ...] = ()
+    details: tuple[DetailSection, ...] = ()
+    footer: str = ""
+    buttons: tuple[ButtonSpec, ...] = ()
+
+    def __post_init__(self):
+        _validate_buttons(self.buttons)
+        if any(b.style == "danger" for b in self.buttons):
+            raise ValueError("Read-only reports cannot use danger buttons")
+
+
+def build_report_keyboard(buttons: Sequence[ButtonSpec]) -> InlineKeyboardMarkup | None:
+    _validate_buttons(buttons)
+    if not buttons:
+        return None
+    keys = [
+        InlineKeyboardButton(b.label, callback_data=encode_cb(b.action, *b.args),
+                             api_kwargs={"style": b.style} if b.style else None)
+        for b in buttons
+    ]
+    return InlineKeyboardMarkup([keys[i:i + 2] for i in range(0, len(keys), 2)])
+
+
+def _rich_row(table: TableBlock, index: int | None = None) -> str:
+    tag = "th" if index is None else "td"
+    row = table.headers if index is None else table.rows[index]
+    cells = []
+    for col, (value, align) in enumerate(zip(row, table.aligns)):
+        attr = "" if align == "left" else f' align="{align}"'
+        text = esc(value)
+        if index is not None and (index == table.highlight_row or (index, col) == table.highlight_cell):
+            text = f"<b>{text}</b>"
+        cells.append(f"<{tag}{attr}>{text}</{tag}>")
+    return "<tr>" + "".join(cells) + "</tr>"
+
+
+_RICH_BYTES = 32768
+_RICH_BLOCKS = 420  # Leave room for Telegram's internal block accounting.
+_BLOCK_TAG = re.compile(r"<(?:h3|p|footer|details|summary|table|tr)\b")
+
+
+def render_rich_html(report: Report) -> str:
+    """Reserve labels, headers, omission notes and footer before allocating rows."""
+    parts = [f"<h3>{esc(_inline(report.takeaway))}</h3>"]
+    visible, collapsed = [], []
+
+    def add_table(table: TableBlock, start: int, stop: int, *, hidden: bool) -> None:
+        attrs = (" striped" if table.striped else "") + (" compact" if table.compact else "")
+        parts.append(f"<table{attrs}>" + _rich_row(table))
+        slots = collapsed if hidden else visible
+        slots.append((len(parts), table, start, stop))
+        parts.append("</table>" + (f"<p>…and {stop - start} more</p>" if stop > start else ""))
+
+    if report.context:
+        parts.append(f"<p>{esc(report.context)}</p>")
+    parts.extend(f"<p>{esc(p)}</p>" for p in report.paragraphs)
+    for table in report.tables:
+        if table.caption:
+            parts.append(f"<p>{esc(table.caption)}</p>")
+        total = len(table.rows)
+        add_table(table, 0, min(total, table.max_rows), hidden=False)
+        if total > table.max_rows:
+            summary = table.overflow_summary or f"Show all {total} rows"
+            parts.append(f"<details><summary>{esc(summary)}</summary>")
+            add_table(table, table.max_rows, total, hidden=True)
+            parts.append("</details>")
+    for detail in report.details:
+        parts.append(f"<details><summary>{esc(detail.summary)}</summary>")
+        parts.extend(f"<p>{esc(p)}</p>" for p in detail.paragraphs)
+        if detail.table:
+            if detail.table.caption:
+                parts.append(f"<p>{esc(detail.table.caption)}</p>")
+            add_table(detail.table, 0, len(detail.table.rows), hidden=True)
+        parts.append("</details>")
+    if report.footer:
+        parts.append(f"<footer>{esc(report.footer)}</footer>")
+
+    skeleton = "".join(parts)
+    remaining = _RICH_BYTES - len(skeleton.encode())
+    blocks = _RICH_BLOCKS - len(_BLOCK_TAG.findall(skeleton))
+    if remaining < 0 or blocks < 0:
+        raise ValueError("Rich report text exceeds Telegram limits")
+    for slot, table, start, stop in visible + collapsed:
+        rows = []
+        for index in range(start, stop):
+            row = _rich_row(table, index)
+            size = len(row.encode())
+            if blocks == 0 or size > remaining:
+                break
+            rows.append(row)
+            remaining -= size
+            blocks -= 1
+        missing = stop - start - len(rows)
+        note = f"<p>…and {missing} more</p>" if missing else ""
+        parts[slot] = "".join(rows) + "</table>" + note
+    return "".join(parts)
+
+
+def _fallback_table(table: TableBlock, width: int, limit: int) -> list[str]:
+    rows = table.ascii_rows if table.ascii_rows is not None else table.rows
+    lines = _table_lines(table.headers, rows[:table.max_rows], table.aligns, width, ascii_only=True)
+    blocks = [esc(table.caption)] if table.caption else []
+    heading = "<pre>" + esc("\n".join(lines[:2]))
+    block = heading
+    for line in lines[2:]:
+        row = "\n" + esc(line)
+        if block != heading and len(block + row + "</pre>") > limit:
+            blocks.append(block + "</pre>")
+            block = heading
+        block += row
+    blocks.append(block + "</pre>")
+    if len(rows) > table.max_rows:
+        blocks.append(f"Showing {table.max_rows} of {len(rows)}")
+    return blocks
+
+
+def render_fallback_pages(report: Report, *, max_width: int = 34, max_chars: int = 3950,
+                          include_details: bool = False) -> list[str]:
+    """Standard Telegram HTML. Only the takeaway uses emphasis."""
+    width, limit = min(34, max_width), min(4096, max_chars)
+    blocks = [f"<b>{esc(_inline(report.takeaway))}</b>"]
+    if report.context:
+        blocks.append(esc(report.context))
+    blocks.extend(map(esc, report.paragraphs))
+    for table in report.tables:
+        blocks.extend(_fallback_table(table, width, limit))
+    if include_details:
+        for detail in report.details:
+            blocks.append(esc(detail.summary))
+            blocks.extend(map(esc, detail.paragraphs))
+            if detail.table:
+                blocks.extend(_fallback_table(detail.table, width, limit))
+    if report.footer:
+        blocks.append(esc(report.footer))
+    return _pages("", blocks, limit)
+
+
+def _with_show_all(buttons: Sequence[ButtonSpec], extra: ButtonSpec) -> list[ButtonSpec]:
+    if extra.style == "danger":
+        raise ValueError("Read-only reports cannot use danger buttons")
+    # Keep the primary action and replace the last secondary action when full.
+    keys = [b for b in buttons if (b.action, b.args) != (extra.action, extra.args)]
+    if extra.style == "primary":
+        keys = [b for b in keys if b.style != "primary"]
+    if len(keys) == 4:
+        keys.pop(-2 if keys[-1].style == "primary" else -1)
+    return [*keys, extra]
+
+
+async def send_report(update, report: Report, *, prefer_rich: bool | None = None,
+                      show_all_button: ButtonSpec | None = None) -> str:
+    """Send a rich report when supported, otherwise reply with standard HTML."""
+    use_rich = settings.telegram_rich_messages if prefer_rich is None else prefer_rich
+    keyboard = build_report_keyboard(report.buttons)
+    message = getattr(update, "message", None) or update.effective_message
+    if use_rich:
+        try:
+            bot = getattr(message, "get_bot", lambda: None)() or getattr(update, "get_bot", lambda: None)()
+            chat_id = getattr(getattr(update, "effective_chat", None), "id", None)
+            if chat_id is None:
+                chat_id = getattr(getattr(message, "chat", None), "id", None)
+            if chat_id is not None and callable(getattr(bot, "do_api_request", None)):
+                await bot.do_api_request("sendRichMessage", api_kwargs={
+                    "chat_id": chat_id,
+                    "rich_message": {"html": render_rich_html(report)},
+                    "reply_markup": keyboard,
+                })
+                return "rich"
+        except Exception as exc:
+            logger.warning("Rich report failed (%s), sending standard HTML", type(exc).__name__)
+
+    if show_all_button and any(len(t.rows) > t.max_rows for t in report.tables):
+        keyboard = build_report_keyboard(_with_show_all(report.buttons, show_all_button))
+    pages = render_fallback_pages(report)
+    for i, page in enumerate(pages, 1):
+        await message.reply_text(page, parse_mode=ParseMode.HTML,
+                                 reply_markup=keyboard if i == len(pages) else None)
+    return "fallback"

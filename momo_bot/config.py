@@ -55,6 +55,22 @@ def _id_list_env(name: str) -> tuple[int, ...]:
         raise ValueError(f"{name} must contain comma-separated integer IDs") from exc
 
 
+def parse_refresh_times(raw: str) -> tuple[str, ...]:
+    times = {item.strip() for item in raw.split(",")}
+    if not all(re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", item) for item in times):
+        raise ValueError("MOMO_AUTO_REFRESH_TIMES_UTC must contain comma-separated UTC times in HH:MM format")
+    return tuple(sorted(times))
+
+
+def _refresh_int(name: str, default: int, minimum: int = 0) -> int:
+    raw = _env(name)
+    if raw is None:
+        return default
+    if not raw.strip().isascii() or not raw.strip().isdigit() or int(raw) < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}")
+    return int(raw)
+
+
 def _optional_float_env(name: str) -> Optional[float]:
     raw = _env(name, None)
     if raw is None:
@@ -153,6 +169,16 @@ class Settings:
     config_frozen_at: Optional[str] = None
     telegram_allowed_user_ids: tuple[int, ...] = ()
     telegram_allowed_chat_ids: tuple[int, ...] = ()
+    telegram_rich_messages: bool = True
+    auto_refresh_enabled: bool = True
+    auto_refresh_times_utc: tuple[str, ...] = ("00:03", "01:06")
+    auto_refresh_on_startup: bool = True
+    auto_refresh_timeout_seconds: int = 1800
+    auto_refresh_retry_delay_seconds: int = 300
+    auto_refresh_max_retries: int = 2
+    auto_refresh_publish_dashboard: bool = False
+    dashboard_base_url: Optional[str] = "https://acausal-cross-asset-dashboard.onrender.com"
+    dashboard_env_file: Optional[Path] = None
 
     @property
     def breakout_enabled(self) -> bool:
@@ -217,6 +243,16 @@ def load_settings() -> Settings:
         telegram_allowed_user_ids=_id_list_env("MOMO_TELEGRAM_ALLOWED_USER_IDS"),
         telegram_allowed_chat_ids=_id_list_env("MOMO_TELEGRAM_ALLOWED_CHAT_IDS"),
         telegram_verify_ssl=_bool_env("MOMO_TELEGRAM_VERIFY_SSL", True),
+        telegram_rich_messages=_bool_env("MOMO_TELEGRAM_RICH_MESSAGES", True),
+        auto_refresh_enabled=_bool_env("MOMO_AUTO_REFRESH_ENABLED", True),
+        auto_refresh_times_utc=parse_refresh_times(_env("MOMO_AUTO_REFRESH_TIMES_UTC") or "00:03,01:06"),
+        auto_refresh_on_startup=_bool_env("MOMO_AUTO_REFRESH_ON_STARTUP", True),
+        auto_refresh_timeout_seconds=_refresh_int("MOMO_AUTO_REFRESH_TIMEOUT_SECONDS", 1800, minimum=1),
+        auto_refresh_retry_delay_seconds=_refresh_int("MOMO_AUTO_REFRESH_RETRY_DELAY_SECONDS", 300),
+        auto_refresh_max_retries=_refresh_int("MOMO_AUTO_REFRESH_MAX_RETRIES", 2),
+        auto_refresh_publish_dashboard=_bool_env("MOMO_AUTO_REFRESH_PUBLISH_DASHBOARD", False),
+        dashboard_base_url=_env("MOMO_DASHBOARD_BASE_URL", Settings.dashboard_base_url),
+        dashboard_env_file=_path_env("MOMO_DASHBOARD_ENV_FILE", None),
         binance_api_key=_env("BINANCE_API_KEY"),
         binance_api_secret=_env("BINANCE_API_SECRET"),
         binance_verify_ssl=_bool_env("MOMO_BINANCE_VERIFY_SSL", True),

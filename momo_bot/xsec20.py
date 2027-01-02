@@ -559,7 +559,13 @@ class XSec20Service:
                 and self._cache_matches_sources(self._snapshot)
             ):
                 return self._snapshot
-            cached = self._load_cached()
+            try:
+                cached = self._load_cached()
+            except (OSError, ValueError, KeyError):
+                # An explicit rebuild can repair an unreadable runtime from validated inputs.
+                if not refresh:
+                    raise
+                cached = None
             if cached is not None and not refresh and self._cache_matches_sources(cached):
                 self._snapshot = cached
                 return cached
@@ -1082,9 +1088,10 @@ class XSec20Service:
         self._sector_cache = (key, selected)
         return selected.get(sector, set()).copy()
 
-    def is_stale(self, snapshot: XSecSnapshot) -> bool:
-        today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
-        return snapshot.data_cutoff.normalize() < today - pd.Timedelta(days=1)
+    def is_stale(self, snapshot: XSecSnapshot, *, now_utc=None) -> bool:
+        now = pd.Timestamp.now(tz="UTC") if now_utc is None else pd.to_datetime(now_utc, utc=True)
+        cutoff = pd.to_datetime(snapshot.data_cutoff, utc=True)
+        return cutoff.normalize() < now.normalize() - pd.Timedelta(days=1)
 
 
 _SERVICE: XSec20Service | None = None

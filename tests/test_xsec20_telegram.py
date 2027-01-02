@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pandas as pd
 import pytest
+from telegram.error import TelegramError
 from telegram.ext import CommandHandler, CallbackQueryHandler
 from telegram.constants import ChatAction
 
@@ -68,12 +69,27 @@ def snapshot():
     return XSecSnapshot(manifest, history, daily, sr, pairs)
 
 
-def checked_replies(msg):
+def check_keyboard(markup):
+    if markup is None:
+        return []
+    buttons = [b for row in markup.inline_keyboard for b in row]
+    assert len(buttons) <= 4
+    styles = [b.to_dict().get("style") for b in buttons]
+    assert styles.count("primary") <= 1 and "danger" not in styles
+    assert all(len(b.callback_data.encode()) <= 64 for b in buttons)
+    return buttons
+
+
+def checked_replies(msg, *, expanded=False, legacy=False):
     replies = []
     for call in msg.reply_text.await_args_list:
         text = call.args[0] if call.args else call.kwargs["text"]
         assert 0 < len(text) <= 4096
         assert "Loading Strategy A" not in text
+        if not legacy:
+            assert re.match(r"^<b>[^\n]*</b>(?:\n|$)", text), text
+            assert text.count("<b>") == 1 and "<i>" not in text
+        msg.buttons = check_keyboard(call.kwargs.get("reply_markup"))
         stack = []
         for close, tag in re.findall(r"<(/?)(\w+)>", text):
             if close:
@@ -82,7 +98,36 @@ def checked_replies(msg):
                 stack.append(tag)
         assert not stack
         for block in re.findall(r"<pre>(.*?)</pre>", text, flags=re.S):
-            assert all(ui.display_width(line) <= 34 for line in html.unescape(block).splitlines()), block
+            lines = html.unescape(block).splitlines()
+            assert expanded or len(lines) <= 14
+            assert all(len(line) <= 34 and line.isascii() and line.isprintable() for line in lines), block
+        replies.append(text)
+    assert replies
+    return "\n".join(replies)
+
+
+def checked_rich(msg, *, expanded=False):
+    msg.reply_text.assert_not_awaited()
+    replies = []
+    for call in msg.get_bot().do_api_request.await_args_list:
+        assert call.args == ("sendRichMessage",)
+        data = call.kwargs["api_kwargs"]
+        assert data["chat_id"] == 42
+        msg.buttons = check_keyboard(data["reply_markup"])
+        text = data["rich_message"]["html"]
+        assert text.startswith("<h3>") and text.endswith("</footer>") and "<i>" not in text
+        assert len(text.encode()) <= 32768
+        assert len(re.findall(r"<(?:h3|p|footer|details|summary|table|tr)\b", text)) <= 420
+        for table in re.findall(r"<table[^>]*>(.*?)</table>", text, re.S):
+            assert 1 <= table.count("<th") <= 5
+            highlights = [row for row in re.findall(r"<tr>(.*?)</tr>", table) if "<b>" in row]
+            assert len(highlights) <= 1
+            if highlights:
+                assert highlights[0].count("<b>") in (1, table.count("<th"))
+        if not expanded:
+            visible = re.sub(r"<details>.*?</details>", "", text, flags=re.S)
+            for table in re.findall(r"<table[^>]*>(.*?)</table>", visible, re.S):
+                assert table.count("<tr>") <= 13
         replies.append(text)
     assert replies
     return "\n".join(replies)
@@ -96,10 +141,16 @@ def chat(snapshot, monkeypatch, tmp_path):
         np.cos(np.arange(len(snapshot.portfolio))) / 100, snapshot.portfolio.index)
     monkeypatch.setattr(analytics, "get_xsec20_service", lambda: service)
     monkeypatch.setattr(tg, "get_xsec20_service", lambda: service)
+    # Registry and keyboard sweeps must never launch the real producer.
+    refresh = SimpleNamespace(request_refresh=lambda trigger: None, status=lambda: dict(
+        enabled=True, last_trigger="scheduled", last_run_utc=pd.Timestamp("2027-01-02 00:03Z"),
+        next_run_utc=pd.Timestamp("2027-01-02 01:06Z"), last_error=None))
+    monkeypatch.setattr(tg, "get_refresh_manager", lambda: refresh)
     monkeypatch.setattr(tg, "settings", SimpleNamespace(telemetry_db_path=tmp_path / "fills.sqlite"))
     monkeypatch.setattr(bot, "settings", SimpleNamespace(
         momentum_price_data_path=tmp_path / "mom.pkl", breakout_price_data_path=tmp_path / "bo.pkl",
         breakout_pairs_params_path=tmp_path / "pairs.pkl", market_data_mode="websocket_closed_candles",
+        auto_refresh_enabled=False,
     ))
     monkeypatch.setattr(bot, "_load_latest_strategy_params", lambda *_: pytest.fail("Legacy access"))
     monkeypatch.setattr(tg.BinanceFuturesExchange, "get_symbol_rules", lambda *_: SimpleNamespace(
@@ -113,44 +164,64 @@ def chat(snapshot, monkeypatch, tmp_path):
     handlers = {next(iter(h.commands)): h.callback for h in registered if isinstance(h, CommandHandler)}
     assert handlers == app.bot_data["bare_command_handlers"]
 
+    monkeypatch.setattr(ui, "settings", SimpleNamespace(telegram_rich_messages=False))
+    room = SimpleNamespace(id=42, type="private", send_action=AsyncMock())
+
+    def message(command=""):
+        ui.settings.telegram_rich_messages = send.mode != "fallback"
+        api = AsyncMock(side_effect=TelegramError("unsupported") if send.mode == "error" else None)
+        client = SimpleNamespace(do_api_request=api)
+        return SimpleNamespace(text=command, reply_text=AsyncMock(), get_bot=lambda: client)
+
+    def output(msg, expanded=False):
+        send.msg = msg
+        if send.mode == "rich":
+            return checked_rich(msg, expanded=expanded)
+        if send.mode == "error":
+            msg.get_bot().do_api_request.assert_awaited()
+        else:
+            msg.get_bot().do_api_request.assert_not_awaited()
+        return checked_replies(msg, expanded=expanded, legacy="legacy" in msg.text)
+
     def send(command):
-        msg = SimpleNamespace(text=command, reply_text=AsyncMock())
-        update = SimpleNamespace(message=msg, effective_message=msg)
+        msg = message(command)
+        update = SimpleNamespace(message=msg, effective_message=msg, effective_chat=room)
         context = SimpleNamespace(application=app, args=None)
         if command.startswith("/"):
             name, *context.args = command[1:].split()
             asyncio.run(handlers[name](update, context))
         else:
             asyncio.run(bot._dispatch_bare_command(update, context))
-        send.msg = msg
-        return checked_replies(msg)
+        return output(msg)
 
     callback, = [h.callback for h in registered if isinstance(h, CallbackQueryHandler)]
     assert callback == tg.callback_handler
 
     def tap(data, *, expired=False):
-        msg = SimpleNamespace(reply_text=AsyncMock())
+        msg = message()
         query = SimpleNamespace(data=data, message=msg, answer=AsyncMock())
         context = SimpleNamespace(application=app, args=None)
-        asyncio.run(callback(SimpleNamespace(callback_query=query), context))
+        asyncio.run(callback(SimpleNamespace(callback_query=query, effective_chat=room), context))
         if expired:
             query.answer.assert_awaited_once_with("Button expired — re-run the command.", show_alert=False)
             msg.reply_text.assert_not_awaited()
             return
         query.answer.assert_awaited_once_with()
         assert context.args is None
-        send.msg = msg
-        return checked_replies(msg)
+        return output(msg, expanded=data.startswith("all:"))
 
+    send.mode = "fallback"
     send.tap = tap
     send.app = app
     send.service = service
     return send
 
 
-def test_registry_and_bare_dispatch(chat, monkeypatch):
-    commands = set("model portfolio rebalance sleeves pairs execution risk performance distribution changes "
-                   "health manual help mc bc chart_breakout portfolio_momo portfolio_breakout breakout_pairs".split())
+@pytest.mark.parametrize("mode", ["fallback", "rich", "error"])
+def test_registry_and_bare_dispatch(chat, monkeypatch, mode):
+    chat.mode = mode
+    commands = set("model portfolio rebalance sleeves pairs execution risk performance perf distribution changes "
+                   "health refresh manual help mc bc chart_breakout portfolio_momo portfolio_breakout breakout_pairs".split())
     commands.update(f"{prefix}_{suffix}" for prefix in ("mom", "breakout")
                     for suffix in ("sig_sr", "sig_str", "l1", "eth_beta", "sol_beta", "meme", "sr_100", "str_100"))
     commands.update("today why speeds attribution attr conflicts regime eligibility elig "
@@ -167,6 +238,7 @@ def test_registry_and_bare_dispatch(chat, monkeypatch):
     asyncio.run(bot._start_market_data_streams(chat.app))
     assert not chat.app.bot_data["market_data_stream_tasks"]
     menu = chat.app.bot.set_my_commands.await_args.args[0]
+    assert next(x.description for x in menu if x.command == "performance") == "Historical returns, drawdown & benchmark"
     assert len(menu) <= 100 and all(re.fullmatch("[a-z0-9_]{1,32}", x.command) and len(x.description) <= 256 for x in menu)
     assert {"why", "today", "learn", "speeds", "attribution", "pairs", "breakout_pairs", "execution", "sleeves", "bc"} <= {entry.command for entry in menu}
 
@@ -176,17 +248,42 @@ def test_strategy_a_ticker_sr(chat, name, snapshot):
     computed = tg._standalone_sharpe(snapshot, None)["ETHUSDT"]
     assert np.isfinite(computed) and computed != 1.75
     output = chat("/" + name)
-    assert all(word in output for word in ("Strategy A", "25%", "3×", "01:00 UTC", "SR", f"{computed:+.2f}"))
-    assert "n/a" in chat(name + " 7d")
+    assert all(word in output for word in ("Strategy A", "SR", f"{computed:.2f}"))
+    short = chat(name + " 7d")
+    assert "– standalone SR" in short or re.search(r"ETH .* -\s*</pre>", short)
     assert "45d" in chat(name + " 45d")
+
+
+@pytest.mark.parametrize("mode", ["fallback", "rich", "error"])
+def test_performance_alias(chat, mode):
+    chat.mode = mode
+    for args in ("", " 90d", " 1y BTC"):
+        text = chat("/performance" + args)
+        assert text == chat("/perf" + args) == chat("perf" + args)
+        assert ("Beat BTC" in text or "Trailed BTC" in text) if "BTC" in args else "max DD" in text
 
 
 def test_account_uses_net_alignment(chat, monkeypatch):
     output = chat("/portfolio_breakout")
-    assert all(field in output for field in ("TS", "XS", "Target", "Aligned", "SR"))
-    assert all(item in output for item in ("ETH · LONG · $1,000", "LONG / SHORT", "+1.00% / +20.00%",
-                                          "Δ wt / Δ $", "-19.00% / -$19,000"))
-    assert "YES" in output
+    assert "All 1 positions aligned with the model" in output
+    assert "ETH +1.0 +20.0 +19.0" in " ".join(output.split())
+    positions = [
+        dict(symbol="ETHUSDT", positionSide="LONG", notional=1000.),
+        dict(symbol="ETHUSDT", positionSide="SHORT", notional=3000.),
+        dict(symbol="BTCUSDT", positionSide="BOTH", notional=5000.),
+        dict(symbol="EXTRAUSDT", positionSide="BOTH", notional=300.),
+    ]
+    monkeypatch.setattr(tg.positions_api, "get_futures_positions", lambda: positions)
+    output = chat("/portfolio_momo")
+    assert "2 of 2 positions against the model" in output
+    assert "ETH -2.0 +20.0 +22.0 BTC +5.0 -10.0 -15.0" in " ".join(output.split())
+    assert chat.tap("account") == output
+    chat.mode = "rich"
+    rich = chat("portfolio_breakout")
+    for phrase in ("<b>+22.0</b>", "TS / XS signals", "BTC: TS short, XS long", "Unsupported positions", "EXTRA"):
+        assert phrase in rich
+    positions.clear()
+    assert "No open Binance futures positions" in chat("portfolio_momo")
 
     def fail():
         raise RuntimeError("private error text")
@@ -206,7 +303,7 @@ def test_legacy_is_opt_in_and_requires_files(chat, monkeypatch):
     monkeypatch.setattr(bot, "_safe_format_multi_text", lambda *_: "old engine")
     assert "old engine" in chat("breakout_sig_sr legacy")
     assert "old engine" not in chat("breakout_sig_sr")
-    assert "Isolated BTC crosses" in chat("pairs legacy")
+    assert "isolated BTC crosses" in chat("pairs legacy")
     pd.to_pickle({}, bot.settings.breakout_pairs_params_path)
     assert "old engine" in chat("breakout_pairs legacy")
 
@@ -215,68 +312,92 @@ def test_isolated_pairs_and_primary_book(chat, snapshot):
     output = chat("/pairs")
     assert output == chat("breakout_pairs") == chat("/breakout_pairs")
     for name in ("ETHBTC", "SOLBTC", "XRPBTC", "HYPEBTC", "ZECBTC"):
-        assert output.count(name) == 1
-    for value in ("Strategy 28", "Rₜ 1.20", "SR +0.77", "Alt +10.00% / $+10.00k",
-                  "BTC hedge -12.00% / $-12.00k", "Net BTC total -60.00% / $-60.00k",
-                  "5 hindsight-selected BTC crosses (high ZEC concentration)"):
-        assert value in output
+        assert output.count(name) >= 2
+    assert "ETHBTC +10.0 -12.0 20.0 +8.5" in " ".join(output.split())
+    assert "Strategy 28 · separate from primary portfolio" in output
     primary = [chat("/portfolio"), chat("/rebalance")]
-    assert "Target L 20.0% · S 10.0%\nGross 30.0% · Net +10.0%" in primary[0]
-    assert "TS G/N 40.0% / +10.0%\nXS G/N 10.0%" in primary[0]
-    assert "SR" in primary[0] and "+1.8" in primary[0]
-    assert "FLIP" in primary[1] and "-20,000" in primary[1] and "INCREASE" in primary[1]
-    assert all("01:00 UTC" in row and "25%" in row and "3×" in row for row in primary)
+    assert "1 longs, 1 shorts · 30.0% gross · +10.0% net" in primary[0]
+    assert "TS 40.0% · XS 10.0%" in primary[0]
+    assert "FLIP" in primary[1] and "-20000" in primary[1] and "INCREASE" in primary[1]
     chat.service.get_snapshot = lambda: replace(snapshot, isolated_pairs=None)
     assert "No isolated pairs" in chat("pairs")
     assert primary == [chat("portfolio"), chat("rebalance")]
 
 
+def test_pairs_use_lagged_gross_legs_and_only_settled_returns(chat, snapshot):
+    ledger = snapshot.isolated_pairs.assign(alt_return=0., btc_return=0., net_return=-.01)
+    eth = ledger.pair.eq("ETHBTC")
+    ledger.loc[eth & ledger.timestamp.eq(snapshot.portfolio.index[-3]), "alt_weight"] = .25
+    ledger.loc[eth & ledger.timestamp.ge(snapshot.portfolio.index[-2]), "alt_return"] = .1
+    current = replace(snapshot, isolated_pairs=ledger)
+    chat.service.get_snapshot = lambda: current
+    assert "ETHBTC 2.5" in " ".join(chat("pairs").split())
+    chart, = tg._send_figures.await_args.args[1]
+    line = next(t for t in chart.data if t.name == "ETHBTC")
+    assert line.y[-2] == pytest.approx(.025)
+    assert np.isnan(line.y[-1])
+    assert analytics.get_analytics(current).pairs_diagnostics()["returns"].ETHBTC.iloc[-2] == -.01
+
+
 def test_model_health_and_dynamic_sizing(chat, snapshot):
+    chat.mode = "rich"
     model = chat("/model")
-    for word in (MODEL, CONFIG_ID, "20–320d", "25%", "3.0×", "01:00 UTC", "10%", "$100,000", "display-only",
-                 "Design 2022–2024", "OOS Confirmation 2025", "OOS Holdout 2026", "Full 2022–present",
-                 "n=365", "Forward Live", "Net SR", "overlapping windows"):
+    for word in (MODEL, CONFIG_ID, "20-320d", "25%", "3x", "01:00 UTC", "10%", "$100k", "display-only",
+                 "Design 22-24", "OOS 2025", "OOS 2026", "Full 22+", "365", "aggregates"):
         assert word in model
-    health = chat("/health")
-    assert "FRESH" in health and "99.0%" in health and "2026-02-01" in health
-    assert "Targets ready for 01:00 UTC" in health and "settle after 01:05 UTC" in health
+    assert "PENDING · 01:00 UTC settles after 01:05" in chat("health")
+    assert "PENDING · Net long" in chat("today")
     snapshot.manifest.update(portfolio_value=50000., execution_basis="0000utc", target_vol=.18,
                              gross_cap=1.5, incomplete_final_open=False, config_id="test-config")
     chat.service.is_stale = lambda _: True
-    for cmd in ("portfolio", "rebalance", "model", "health", "bc ETH 1y"):
+    chat.service.get_snapshot = lambda: replace(snapshot)
+    for cmd in ("portfolio", "rebalance", "model", "health", "bc ETH 1y", "today"):
         output = chat(cmd)
-        assert "00:00 UTC" in output and "18%" in output and "1.5×" in output
-        if cmd in ("portfolio", "rebalance", "model"):
-            assert "$50,000" in output
-    assert "test-config" in chat("model")
-    assert "STALE" in chat("health") and "settled" in chat("health")
-    assert "-10,000" in chat("rebalance")
-    assert "LONGS 1 | $10.00k" in chat("portfolio")
+        assert "STALE" in output and "00:00 UTC" in output
+        if cmd in ("portfolio", "model"):
+            assert "$50k" in output
+    assert "test-config" in chat("model") and "18% vol target · 1.5x cap" in chat("model")
+    assert "-10000" in chat("rebalance")
+    assert "$15k gross · +$5k net" in chat("portfolio usd")
+
+
+@pytest.mark.parametrize("mode", ["fallback", "rich"])
+def test_healthy_reports_omit_normal_status_noise(chat, snapshot, mode):
+    chat.mode = mode
+    snapshot.manifest.update(incomplete_final_open=False, exec_0100utc_coverage={"exact_fraction": .99})
+    for cmd in ("today", "health", "forward"):
+        text = chat(cmd)
+        for unwanted in ("FRESH", "STALE", "PENDING", "0 days", "Missing final", "Refresh fallback"):
+            assert unwanted not in text
+    assert "99.0% exact" in chat("health")
+    assert "Forward" not in chat("today")
+    assert [b.text for b in chat.msg.buttons] == ["Rebalance 2", "Conflicts 2", "Portfolio", "Perf 1y"]
 
 
 def test_sleeves_and_execution_alignment(chat, snapshot):
+    chat.mode = "rich"
     text = chat("sleeves")
-    assert all(name in text for name in ("TS Directional", "XS Continuous Demeaned", "Netted Two-Sleeve Total",
-                                          "Isolated Pairs Sidecar (separate)", "30d", "90d", "1y", "all"))
-    assert "Gross 110.0% · Net -10.0%" in text
-    assert all(name in text for name in ("Sharpe", "Max DD", "Ann vol", "60d", "Diversification benefit"))
+    assert all(name in text for name in ("History · all", "TS/XS before costs", "Netted after costs",
+                                          "Exposure now (%)", "30d", "90d", "1y", "60d corr"))
+    assert text.count("<b>Netted</b>") == 2
     assert "6m" in chat("sleeves 6m")
+    chat.mode = "fallback"
     # Seven calendar days ending on an unsettled open contain six settled returns.
-    assert "+0.6%" in chat("/sleeves 7d").split("Sidecar")[1]
+    assert "Pairs 0.6" in " ".join(chat("/sleeves 7d").split())
     pairs = snapshot.isolated_pairs.copy()
     pairs.loc[pairs.timestamp == snapshot.data_cutoff, "alt_weight"] = 10.
     chat.service.get_snapshot = lambda: replace(snapshot, isolated_pairs=pairs)
-    assert "+0.6%" in chat("sleeves 7d").split("Sidecar")[1]
+    assert "Pairs 0.6" in " ".join(chat("sleeves 7d").split())
     missing = snapshot.ticker_history.copy()
     missing.loc[(snapshot.data_cutoff, "ETHUSDT"), "exec_price_0100"] = np.nan
     chat.service.get_snapshot = lambda: replace(snapshot, ticker_history=missing)
-    assert "+0.5%" in chat("sleeves 7d").split("Sidecar")[1]
+    assert "Pairs 0.5" in " ".join(chat("sleeves 7d").split())
 
 
 def test_execution_is_read_only(chat):
     path = tg.settings.telemetry_db_path
     empty = chat("/execution")
-    assert "No execution fills" in empty and str(path) in empty and "total_slippage_bps" in empty
+    assert "No execution fills" in empty and str(path) not in empty
     assert not path.exists()
     store = ExecutionTelemetryStore(path)
     assert empty == chat("execution")
@@ -293,9 +414,11 @@ def test_execution_is_read_only(chat):
     result = " ".join(chat("execution").split())
     assert "Latency +20.00 +20.00 +29.00" in result
     assert "No measured 01:00" in result
-    for key in ("mean", "median", "p95", "thin", "liquid", "Execution", "Total"):
+    for key in ("Mean", "Med", "P95", "Execution", "Total"):
         assert key in result
     assert (path.read_bytes(), path.stat().st_mtime_ns) == original
+    chat.mode = "rich"
+    assert "thin" in chat("execution") and "liquid" in chat("execution")
     store = ExecutionTelemetryStore(path)
     store.log_execution(strategy_id=MODEL, symbol="ETHUSDT", side=1, target_qty=1, filled_qty=1,
                         signal_close_ts=stamp, signal_close_price=100., midnight_open_ts=stamp,
@@ -303,26 +426,35 @@ def test_execution_is_read_only(chat):
                         vwap_fill_price=101.2, fee_bps=5., adv_tier="A&B", benchmark_open_price=101.,
                         benchmark_open_ts="2026-01-01T01:00:00Z")
     original = path.read_bytes(), path.stat().st_mtime_ns
-    result = " ".join(chat("/execution").split())
-    for item in ("00:00 → 01:00 UTC", "01:00 UTC → submit", "01:00 UTC → fill", "Benchmark · n=1",
-                 "Overnight +100.00", "Submit +9.90", "Shortfall +19.80", "A&amp;B", "Legacy · n=3"):
+    result = chat("/execution")
+    for item in ("01:00 shortfall +19.80 bps", "overnight +100.00 bps", "Submit", "+9.90", "Shortfall",
+                 "A&amp;B", "Legacy midnight · 3 fills"):
         assert item in result
     assert (path.read_bytes(), path.stat().st_mtime_ns) == original
     path.write_bytes(b"invalid")
     assert "unavailable" in chat("execution")
 
 
-def test_large_portfolio_keeps_every_row(chat, snapshot):
-    ticker = pd.concat([snapshot.latest.loc[["ETHUSDT"]]] * 225)
-    ticker.index = pd.MultiIndex.from_product([[snapshot.data_cutoff], [f"COIN{i}USDT" for i in range(225)]],
+@pytest.mark.parametrize("mode", ["fallback", "rich", "error"])
+@pytest.mark.parametrize("command, action", [
+    ("portfolio", "all:portfolio:share"), ("portfolio usd", "all:portfolio:usd"),
+    ("rebalance", "all:rebalance"), ("conflicts", "all:conflicts")])
+def test_large_portfolio_keeps_every_row(chat, snapshot, mode, command, action):
+    chat.mode = mode
+    ticker = pd.concat([snapshot.latest.loc[["ETHUSDT"]]] * 325)
+    names = [f"COIN{i}" for i in range(len(ticker))]
+    ticker.index = pd.MultiIndex.from_product([[snapshot.data_cutoff], [f"{s}USDT" for s in names]],
                                              names=["timestamp", "symbol"])
     chat.service.get_snapshot = lambda: replace(snapshot, ticker_history=ticker)
-    for command in ("portfolio", "rebalance"):
-        output = chat(command)
-        assert chat.msg.reply_text.await_count > 1
-        if command == "portfolio":
-            assert chat.msg.reply_text.await_args.kwargs["reply_markup"] == ui.portfolio_keyboard()
-        assert output.count("COIN") == 225
+    output = chat(command)
+    if mode != "rich":
+        assert output.count("COIN") == 12
+    button, = [b for b in chat.msg.buttons if b.callback_data == action]
+    assert button.text == "Show all 325"
+    output = chat.tap(button.callback_data)
+    assert sorted(re.findall(r"COIN\d+", output)) == sorted(names)
+    assert "Showing " not in output and "…and " not in output
+    assert not any(b.callback_data.startswith("all:") for b in chat.msg.buttons)
 
 
 def test_chart_labels_and_capital(chat, snapshot):
@@ -341,37 +473,34 @@ def test_chart_labels_and_capital(chat, snapshot):
 
 
 @pytest.mark.parametrize("command, phrases, charts", [
-    ("why ETH full", ["ETH · Strategy A · LONG", "Sleeve conflict", "Universe mean", "Sizing breakdown",
-                      "+10.00% → +20.00%", "Gross cap", "Buffer", "Inverse vol"], 1),
-    ("speeds ETH", ["120d", "Hor", "Fcast", "Elig", "Agreement", "FDM", "Recent flips"], 1),
-    ("speeds perf 6m", ["6m", "Max DD", "Hold days", "Turn / cost", "Leave-one-out ΔSR"], 2),
-    ("speeds performance 1y", ["1y", "Speed performance"], 2),
-    ("attribution", ["summary", "30d", "Contributors", "Detractors"], 1),
-    ("attr ticker 7d 2", ["ticker", "n=6", "Standalone SR", "avg |wt|", "Cost / funding"], 1),
-    ("attr sector", ["sector", "Other", "Cost / funding"], 1),
-    ("attribution strategy", ["TS gross", "XS gross", "Costs &amp; Slippage", "Netted Total"], 1),
-    ("attr ETH 6m", ["ETH", "6m", "Standalone SR", "Risk", "Cost / funding"], 1),
-    ("conflicts 2", ["2 conflicts", "TS−/Net+", "TS+/Net−", "TS leads", "ETH"], 1),
-    ("regime", ["90d", "Observational", "Direction", "Breadth", "Dispersion", "Correlation",
-                "Volatility", "Historical percentiles", "n=", "Ann ret", "Netted"], 2),
-    ("eligibility", ["Universe", "Average FDM", "Cost gate", "Maturity"], 0),
-    ("elig ETH", ["History", "Cost / cap", "0.13", "FDM", "Active speeds"], 0),
-    ("div", ["1y", "Effective bets", "Diversification benefit", "Coin risk", "Sector risk", "60d"], 1),
-    ("replay ETH 2025-10-10", ["2025-10-10", "2025-10-11", "Next-day return", "Contribution", "Held → target"], 1),
-    ("forward", ["Post-freeze", CONFIG_ID, "Settled days", "tracking", "OOS Holdout 2026"], 0),
-    ("today", ["FRESH", "01:00 UTC", "pending", "TS / XS", "Market regime", "Rebalance preview",
-               "Conflicts", "7d winners", "7d losers", "Forward"], 0),
-    ("risk usd 30d", ["Ex-ante vol", "Realized vol", "BTC beta", "Sector concentration", "Top risk"], 1),
-    ("changes 2 7d", ["Target Δ", "Forecast Δ", "Rank Δ", "Driver"], 1),
-    ("rebalance", ["One-way turnover", "Fee + slippage", "bps", "10% buffer skipped", "FLIP"], 0),
-    ("pairs", ["Max DD", "Cumulative return", "Hedge vol reduction", "Concentration share", "Highest share"], 1),
-    ("bc ETH 90d", ["Standalone SR", "Current target", "TS forecast", "XS percentile", "Contribution"], 4),
-    ("manual", ["SIGNALS", "PORTFOLIO", "PERFORMANCE", "RESEARCH", "OPERATIONS", "/learn"], 0),
+    ("why ETH full", ["ETH LONG +20.0%", "Universe mean", "Final target", "Drifted held", "Band"], 1),
+    ("speeds ETH", ["120d", "Hor", "Fcast", "Gate", "FDM"], 1),
+    ("speeds perf 6m", ["6m before XS", "DD%", "Turn", "dSR"], 2),
+    ("speeds performance 1y", ["1y before XS", "after costs"], 2),
+    ("attribution", ["30d net", "leads", "lags"], 1),
+    ("attr ticker 7d 2", ["7d net", "P&amp;L%", "Cost", "Risk%"], 1),
+    ("attr sector", ["sector", "Other", "Avg%"], 1),
+    ("attribution strategy", ["TS gross", "XS gross", "Costs", "Netted"], 1),
+    ("attr ETH 6m", ["ETH 6m contribution", "standalone SR", "Risk%", "Cost"], 1),
+    ("conflicts 2", ["2 sleeve conflicts", "negative trends held long", "ETH"], 1),
+    ("regime", ["90d", "Observational", "Direction", "Breadth", "Dispersion", "Corr 30d", "Vol%", "Dir"], 2),
+    ("eligibility", ["pass all 5 speeds", "avg FDM", "Cost", "Hist"], 0),
+    ("elig ETH", ["Days", "Cost", "0.13", "FDM", "/5 speeds"], 0),
+    ("div", ["1y", "risk bets", "Vol cut", "Top coin risk", "60d"], 1),
+    ("replay ETH 2025-10-10", ["10 Oct", "11 Oct 25", "Next-day %", "Contrib %", "Final target"], 1),
+    ("forward", ["awaiting first settled", CONFIG_ID, "OOS 2026"], 0),
+    ("today", ["01:00 UTC", "PENDING", "TS / XS", "Rebalance", "conflicts", "7d best / worst"], 0),
+    ("risk usd 30d", ["forecast vol", "realized", "BTC beta", "Sector exposure", "Top risk"], 1),
+    ("changes 2 7d", ["Largest 7d move", "dTgt%", "dFct", "Why"], 1),
+    ("rebalance", ["turnover", "est. cost", "bps", "10% buffer", "FLIP"], 0),
+    ("pairs", ["DD%", "Ret%", "Hdg%", "Share", "Positions now"], 1),
+    ("bc ETH 90d", ["Standalone SR", "Target %", "TS forecast", "XS pct", "Contrib %"], 4),
+    ("manual", ["Daily", "Explain", "Portfolio", "Performance", "Research", "learn"], 0),
 ])
 def test_command_reports(chat, command, phrases, charts):
     output = chat("/" + command)
     assert all(s.casefold() in output.casefold() for s in phrases), output
-    if command.startswith(("speeds", "elig", "replay")):
+    if command.startswith(("speeds", "elig", "why")):
         assert all(f"{n}d" in output for n in (20, 40, 80, 160, 320))
     if charts:
         tg._send_figures.assert_awaited_once()
@@ -386,10 +515,10 @@ def test_replay_flip_change_and_invalid_dates(chat, snapshot):
     history = snapshot.ticker_history.copy()
     history.loc[("2025-12-12", "ETHUSDT"), "target_weight"] = -.4
     chat.service.get_snapshot = lambda: replace(snapshot, ticker_history=history)
-    assert "Replay · 2025-12-13" in chat.tap("replay:ETHUSDT")
+    assert "13 Dec: ETH" in chat.tap("replay:ETHUSDT")
     history.loc[("2025-12-12", "ETHUSDT"), "target_weight"] = .4
     chat.service.get_snapshot = lambda: replace(snapshot, ticker_history=history)
-    assert "Replay · 2025-12-13" in chat("replay ETH")
+    assert "13 Dec: ETH" in chat("replay ETH")
     assert "between 2025-01-01 and 2026-02-04" in chat("replay ETH 2023-01-01")
     assert "pending" in chat("replay ETH 2026-02-04")
     for command in ("bc", "why", "speeds", "replay"):
@@ -403,11 +532,10 @@ def test_drawdown_conflict_and_forward(chat, snapshot):
     snapshot.ticker_history.loc[("2026-02-02", "ETHUSDT"), "contribution"] = -.05
     snapshot.ticker_history.loc[(snapshot.data_cutoff, "BTCUSDT"), ["xs_weight", "target_weight"]] = [.3, .15]
     output = chat("attr drawdown 30d")
-    assert all(s in output for s in ("Current drawdown", "2026-02-01 → 2026-02-03", "WORST COINS", "ETH",
-                                     "-$5k", "TS gross", "Loss")), output
-    assert "negative TS trend" in chat("why BTC")
-    assert "1 of 6" in chat("conflicts")
-    assert "Pre-freeze mean" in chat("forward")
+    assert all(s in output for s in ("Active drawdown", "1 Feb to 3 Feb", "ETH", "-5.00")), output
+    assert "XS outweighs negative TS" in chat("why BTC")
+    assert "1 negative trends held long" in chat("conflicts")
+    assert "over 3d" in chat("forward")
     figure, = tg._send_figures.await_args.args[1]
     assert len(figure.data[0].x) == 3
     assert figure.data[1].y[-1] == pytest.approx(100000 * 1.0004**3)
@@ -420,38 +548,46 @@ def test_drawdown_conflict_and_forward(chat, snapshot):
 ])
 def test_learn_examples(chat, topic, value):
     text = chat("/learn " + topic)
-    assert value in text and "Snapshot example · 2026-02-04" in text
-    assert chat.msg.reply_text.await_args.kwargs["reply_markup"] == ui.learn_keyboard()
+    assert value in text and "Snapshot example · 4 Feb" in text
+    assert [b.text for b in chat.msg.buttons] == ["TS", "XS", "Buffer", "Speeds"]
 
 
 def test_every_keyboard_button(chat):
-    for command, keyboard in [
-        ("why ETH", ui.ticker_keyboard("ETHUSDT", active_tab="why")),
-        ("today", ui.today_keyboard()), ("help", ui.help_keyboard()),
-        ("learn", ui.learn_keyboard()), ("portfolio usd", ui.portfolio_keyboard("usd")),
-        ("attr 90d", ui.attribution_keyboard("90d")),
-    ]:
+    for command in ("why ETH", "today", "help", "learn", "portfolio usd 90d", "attr 90d", "speeds ETH",
+                    "speeds perf", "perf", "sleeves", "rebalance", "bc ETH", "replay ETH", "conflicts",
+                    "health", "model", "forward", "div", "risk", "elig", "elig ETH", "pairs", "regime"):
         chat(command)
-        assert chat.msg.reply_text.await_args.kwargs["reply_markup"] == keyboard
-        for row in keyboard.inline_keyboard:
-            for button in row:
-                output = chat.tap(button.callback_data)
-                action, args = ui.decode_cb(button.callback_data)
-                assert "Usage" not in output and "unavailable for this period" not in output
-                if command == "why ETH":
-                    assert "ETH" in output
-                    assert chat.msg.reply_text.await_args.kwargs["reply_markup"] == ui.ticker_keyboard(
-                        "ETHUSDT", active_tab=action)
-                if action == "attr" and len(args) == 2:
-                    assert f"{args[0]} · 90d" in output
-                if action == "portfolio":
-                    assert chat.msg.reply_text.await_args.kwargs["reply_markup"] == ui.portfolio_keyboard(
-                        args[0] if args else "share")
-    for invalid in ("~expired", "unknown:ETH", "", None, "why", "portfolio:bogus", "attr:strategy:invalid"):
+        for button in chat.msg.buttons:
+            output = chat.tap(button.callback_data)
+            action, args = ui.decode_cb(button.callback_data)
+            assert "Use /" not in output and "unavailable for this period" not in output
+            if command == "why ETH":
+                assert "ETH" in output
+            if action == "attr" and len(args) == 2:
+                assert "90d" in output or "No settled" in output
+            if action == "portfolio":
+                assert "gross" in output
+    for invalid in ("~expired", "unknown:ETH", "", None, "why", "portfolio:bogus", "attr:strategy:invalid",
+                    "all:portfolio", "all:account", "all:portfolio:other", "all:rebalance:extra", "account:foo"):
         chat.tap(invalid, expired=True)
 
 
-def test_mobile_unicode_and_large_values(chat, snapshot, monkeypatch):
+def test_account_callback_checks_chat_and_user(chat, monkeypatch):
+    query = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()), data="account", answer=AsyncMock())
+    update = SimpleNamespace(callback_query=query, effective_user=SimpleNamespace(id=9),
+                             effective_chat=SimpleNamespace(id=-50, type="group"))
+    with monkeypatch.context() as patch:
+        patch.setattr(tg, "get_xsec20_service", lambda: pytest.fail("snapshot access"))
+        asyncio.run(tg.callback_handler(update, None))
+        query.answer.assert_awaited_once_with("Unauthorized.")
+    tg.settings.telegram_allowed_user_ids = (9,)
+    asyncio.run(tg.callback_handler(update, None))
+    assert "aligned with the model" in checked_replies(query.message)
+
+
+@pytest.mark.parametrize("mode", ["rich", "fallback", "error"])
+def test_mobile_unicode_and_large_values(chat, snapshot, monkeypatch, mode):
+    chat.mode = mode
     names = {"BTCUSDT": "币安人生USDT", "ETHUSDT": "1000PEPEUSDT"}
     history = snapshot.ticker_history.rename(index=names, level="symbol")
     history.loc[:, "price"] = .000012345678
@@ -463,14 +599,15 @@ def test_mobile_unicode_and_large_values(chat, snapshot, monkeypatch):
         dict(symbol=symbol, notional=-500., positionSide="BOTH") for symbol in names.values()])
     for command in ("portfolio", "rebalance", "mom_sig_sr", "conflicts", "attr ticker", "changes", "portfolio_momo"):
         output = chat(command)
-        assert "币安人生" in output and "1000PEPE" in output
+        assert ("币安人生" if mode == "rich" else "SYM-") in output, output
+        assert ("1000PEPE" if mode == "rich" else "1000P") in output, output
     for name in names.values():
         assert "320d" in chat(f"speeds {name}")
     for column in ("absolute_forecast", "rank", "standalone_sr", "price"):
         history[column] = snapshot.ticker_history[column].to_numpy()
     chat.service.get_snapshot = lambda: replace(snapshot, ticker_history=history, isolated_pairs=None)
     text = chat("portfolio")
-    assert "<pre>" in text and "币安人生" in text and "1000PEPE" in text
+    assert ("币安人生" if mode == "rich" else ui.ascii_coin("币安人生USDT")) in text
 
 
 def test_in_memory_upload_and_chat_actions(monkeypatch):
@@ -536,7 +673,7 @@ def test_telegram_id_lists_and_authorization(monkeypatch):
         load_settings()
 
 
-@pytest.mark.parametrize("command", ["portfolio_momo", "portfolio_breakout", "today"])
+@pytest.mark.parametrize("command", ["portfolio_momo", "portfolio_breakout", "refresh", "today"])
 def test_denied_commands_never_read_data(command, monkeypatch):
     cfg = SimpleNamespace(telegram_allowed_user_ids=(9,) if command == "today" else (),
                           telegram_allowed_chat_ids=())
@@ -659,4 +796,4 @@ def test_execution_mixed_iso_formats(chat, monkeypatch):
                  execution_basis="0100utc", adv_tier="liquid", benchmark_shortfall_bps=4., fee_bps=5.)
             for stamp in ("2026-01-01T01:00:00Z", "2026-01-02T01:00:00.000+00:00", "2026-01-03T01:00Z")]
     monkeypatch.setattr(tg, "ExecutionTelemetryStore", lambda *a, **kw: SimpleNamespace(load_records=lambda: rows))
-    assert "Overall · Benchmark · n=3" in chat("execution")
+    assert "(3 fills)" in chat("execution")

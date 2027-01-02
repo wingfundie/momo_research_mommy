@@ -1,8 +1,12 @@
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from html import unescape
 from io import BytesIO
 import re
 from time import perf_counter
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from xml.etree import ElementTree
 
 import numpy as np
@@ -10,8 +14,11 @@ import pandas as pd
 from PIL import Image
 import plotly.graph_objects as go
 import pytest
+from telegram.constants import ParseMode
+from telegram.error import TelegramError
 
 from momo_bot import chart_theme as charts
+from momo_bot import config
 from momo_bot import telegram_ui as ui
 
 
@@ -262,3 +269,166 @@ def test_dense_conflicts_avoid_all_markers_and_other_labels():
         for b in labels[:i]:
             assert abs(a.ay - b.ay) >= 29 or abs(a.ax - b.ax) >= 50
     assert charts.render_chart_bytes(fig).startswith(b"\x89PNG")
+
+
+def test_report_number_formats():
+    for formatter in (ui.fmt_signed, ui.fmt_plain, ui.fmt_dollars):
+        for missing in (None, np.nan, np.inf, -np.inf, "bad"):
+            assert formatter(missing) == "–"
+            assert formatter(missing, ascii_only=True) == "-"
+    for formatter in (ui.fmt_signed, ui.fmt_plain):
+        for value in (-0., -.04, 0., .04):
+            assert formatter(value) == "0.0"
+            assert formatter(value, 0) == "0"
+            assert formatter(value, 2) != "-0.00"
+    assert ui.fmt_signed(17.6) == "+17.6"
+    assert ui.fmt_signed(-17.6) == "-17.6"
+    assert ui.fmt_plain(1.22, 2) == "1.22"
+    assert ui.fmt_plain(-.42, 2) == "-0.42"
+    assert ui.fmt_plain(991, 0) == "991"
+    assert [ui.fmt_dollars(n) for n in (12600, 100000, 1500000, 519, 0)] == [
+        "$12.6k", "$100k", "$1.5m", "$519", "$0"]
+    assert [ui.fmt_dollars(n, signed=True) for n in (12600, -519, -.1, 0)] == [
+        "+$12.6k", "-$519", "$0", "$0"]
+
+
+def test_report_dates_and_tickers():
+    assert ui.fmt_short_date("2026-12-31") == "31 Dec"
+    assert ui.fmt_short_date(pd.Timestamp("2026-12-31", tz="UTC"), include_year=True) == "31 Dec 26"
+    assert ui.fmt_short_date(pd.NaT) == "–"
+    assert ui.ascii_coin("1000PEPEUSDT") == "1000PEPE"
+    assert ui.ascii_coin("PIEVERSEUSDT", 5) == "PIEVE"
+    assert ui.ascii_coin("ÉTHusdt") == "ETH"
+    assert ui.clean_coin("币安人生USDT") == "币安人生"
+    tag = ui.ascii_coin("币安人生USDT")
+    assert re.fullmatch(r"SYM-[A-F0-9]{4}", tag)
+    assert tag == ui.ascii_coin("币安人生")
+
+
+@pytest.fixture
+def report():
+    return ui.Report(
+        'Long <ETH> & "BTC"', context="Strategy A · 31 Dec", paragraphs=("A > B",),
+        tables=(ui.TableBlock(("Coin", "Net %"), (("币安人生", "+17.6"), ("A&B", "–")),
+                              caption="Exposure now", highlight_cell=(0, 1), max_rows=1,
+                              overflow_summary="All 2 longs"),),
+        details=(ui.DetailSection("TS / XS", ("Signal <1",),
+                                  ui.TableBlock(("Speed",), (("20d",),), compact=False)),),
+        footer="01:00 UTC · $100k sizing",
+        buttons=(ui.ButtonSpec("Conflicts 36", "conflicts", style="primary"),),
+    )
+
+
+def test_rich_report_markup(report):
+    rich = ui.render_rich_html(report)
+    assert rich == (
+        "<h3>Long &lt;ETH&gt; &amp; &quot;BTC&quot;</h3><p>Strategy A · 31 Dec</p><p>A &gt; B</p>"
+        '<p>Exposure now</p><table striped compact><tr><th>Coin</th><th align="right">Net %</th></tr>'
+        '<tr><td>币安人生</td><td align="right"><b>+17.6</b></td></tr></table>'
+        "<details><summary>All 2 longs</summary><table striped compact>"
+        '<tr><th>Coin</th><th align="right">Net %</th></tr>'
+        '<tr><td>A&amp;B</td><td align="right">–</td></tr></table></details>'
+        "<details><summary>TS / XS</summary><p>Signal &lt;1</p>"
+        "<table striped><tr><th>Speed</th></tr><tr><td>20d</td></tr></table></details>"
+        "<footer>01:00 UTC · $100k sizing</footer>"
+    )
+    assert rich.count("<b>") == 1 and "<i>" not in rich
+    table = replace(report.tables[0], highlight_cell=None, highlight_row=1)
+    rich = ui.render_rich_html(replace(report, tables=(table,)))
+    assert "<b>A&amp;B</b>" in rich and "<b>–</b>" in rich and "<b>+17.6</b>" not in rich
+    with pytest.raises(ValueError):
+        replace(table, highlight_cell=(1, 0))
+    with pytest.raises(ValueError):
+        ui.TableBlock(("A",) * 6, ())
+
+
+@pytest.mark.parametrize("count,cell", [(300, "币安人生&" * 6), (900, "x")])
+def test_rich_report_limits_preserve_visible_content(report, count, cell):
+    table = ui.TableBlock(("Coin", "Index"), tuple((cell, str(i)) for i in range(count)))
+    rich = ui.render_rich_html(replace(report, tables=(table, *report.tables)))
+    assert len(rich.encode()) <= 32768
+    assert len(re.findall(r"<(?:tr|table|p|h3|footer|details|summary)\b", rich)) <= 450
+    assert rich.endswith(f"<footer>{report.footer}</footer>")
+    assert "<b>+17.6</b>" in rich
+    assert f"<summary>Show all {count} rows</summary>" in rich
+    omitted = int(re.search(r"<p>…and (\d+) more</p>", rich)[1])
+    assert rich.count("<td>" + ui.esc(cell) + "</td>") + omitted == count
+    ElementTree.fromstring("<root>" + re.sub(r"<table[^>]*>", "<table>", rich) + "</root>")
+
+
+def test_fallback_report_markup_and_pagination(report):
+    rows = (("币安人生", "–"), ("A<&B", "+3.2")) + (("L" * 50, "-1.2"),) * 34
+    table = ui.TableBlock(("Coin", "Net %"), rows, caption="Longs")
+    pages = ui.render_fallback_pages(replace(report, tables=(table,)))
+    assert len(pages) == 1
+    page = pages[0]
+    assert page.startswith("<b>Long &lt;ETH&gt; &amp; &quot;BTC&quot;</b>\nStrategy A · 31 Dec\nA &gt; B\nLongs")
+    assert page.count("<b>") == 1 and "<i>" not in page
+    assert page.endswith(f"Showing 12 of 36\n{report.footer}") and "TS / XS" not in page
+    lines = unescape(re.search(r"<pre>(.*?)</pre>", page, re.S)[1]).splitlines()
+    assert len(lines) == 14 and set(lines[1]) == {"-"}
+    assert all(len(line) <= 34 and line.isascii() and line.isprintable() for line in lines)
+    assert lines[2].startswith(ui.ascii_coin("币安人生")) and lines[2].endswith(" -")
+    assert lines[3].startswith("A<&B") and lines[3].endswith("+3.2")
+    explicit = replace(report.tables[0], ascii_rows=(("ALIAS", "+17.6"), ("B", "-")))
+    long_report = replace(report, tables=(explicit, table), paragraphs=("<&>" * 1500,))
+    pages = ui.render_fallback_pages(long_report, include_details=True, max_chars=5000)
+    assert len(pages) > 1
+    assert "ALIAS" in "".join(pages) and "TS / XS\nSignal &lt;1" in "".join(pages)
+    for page in pages:
+        assert len(page) <= 4096 and "<i>" not in page
+        ElementTree.fromstring(f"<root>{page}</root>")
+
+
+def test_report_keyboard(report):
+    assert ui.build_report_keyboard(()) is None
+    keys = (*report.buttons, ui.ButtonSpec("Why", "why", ("ETHUSDT",)),
+            ui.ButtonSpec("Done", "done", style="success"), ui.ButtonSpec("Help", "help"))
+    rows = ui.build_report_keyboard(keys).to_dict()["inline_keyboard"]
+    assert list(map(len, rows)) == [2, 2]
+    assert rows[0][0]["style"] == "primary" and rows[1][0]["style"] == "success"
+    assert "style" not in rows[0][1] and rows[0][1]["callback_data"] == "why:ETHUSDT"
+    with pytest.raises(ValueError):
+        ui.build_report_keyboard((*keys, keys[-1]))
+    with pytest.raises(ValueError):
+        ui.build_report_keyboard(report.buttons * 2)
+    with pytest.raises(ValueError):
+        ui.ButtonSpec("Bad", "bad", style="blue")
+    with pytest.raises(ValueError):
+        ui.Report("Read only", buttons=(ui.ButtonSpec("Delete", "delete", style="danger"),))
+
+
+def test_send_rich_report(report, monkeypatch):
+    monkeypatch.delenv("MOMO_TELEGRAM_RICH_MESSAGES", raising=False)
+    monkeypatch.setattr(ui, "settings", config.load_settings())
+    bot = SimpleNamespace(do_api_request=AsyncMock())
+    msg = SimpleNamespace(reply_text=AsyncMock(), get_bot=lambda: bot)
+    update = SimpleNamespace(message=msg, effective_chat=SimpleNamespace(id=123))
+    assert asyncio.run(ui.send_report(update, report)) == "rich"
+    bot.do_api_request.assert_awaited_once_with("sendRichMessage", api_kwargs={
+        "chat_id": 123, "rich_message": {"html": ui.render_rich_html(report)},
+        "reply_markup": ui.build_report_keyboard(report.buttons)})
+    msg.reply_text.assert_not_awaited()
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_send_report_fallback(report, monkeypatch, enabled, caplog):
+    monkeypatch.setenv("MOMO_TELEGRAM_RICH_MESSAGES", str(enabled))
+    monkeypatch.setattr(ui, "settings", config.load_settings())
+    bot = SimpleNamespace(do_api_request=AsyncMock(side_effect=TelegramError("unsupported")))
+    msg = SimpleNamespace(reply_text=AsyncMock(), chat=SimpleNamespace(id=456))
+    update = SimpleNamespace(message=msg, get_bot=lambda: bot)
+    extra = ui.ButtonSpec("Show all", "all")
+    keys = tuple(ui.ButtonSpec(str(i), str(i)) for i in range(3)) + report.buttons
+    report = replace(report, buttons=keys, paragraphs=("A" * 4000,))
+    assert asyncio.run(ui.send_report(update, report, show_all_button=extra)) == "fallback"
+    assert bot.do_api_request.await_count == int(enabled)
+    if enabled:
+        assert bot.do_api_request.await_args.kwargs["api_kwargs"]["chat_id"] == 456
+        assert "TelegramError" in caplog.text
+    calls = msg.reply_text.await_args_list
+    assert len(calls) > 1 and [c.args[0] for c in calls] == ui.render_fallback_pages(report)
+    assert all(c.kwargs["parse_mode"] == ParseMode.HTML for c in calls)
+    assert all(c.kwargs["reply_markup"] is None for c in calls[:-1])
+    keyboard = calls[-1].kwargs["reply_markup"]
+    assert [b.callback_data for row in keyboard.inline_keyboard for b in row] == ["0", "1", "conflicts", "all"]

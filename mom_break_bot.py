@@ -51,6 +51,7 @@ from contextlib import ExitStack
 from functools import wraps
 
 from momo_bot.config import settings
+from momo_bot.auto_refresh import get_refresh_manager
 from momo_bot.process_lock import producer_lock
 from momo_bot.binance_rate_limit import BinanceRestCircuitOpen
 from momo_bot.binance_stream import stream_closed_klines
@@ -1566,6 +1567,8 @@ def _store_interval(store: MarketDataStore) -> str:
 
 
 async def _start_market_data_streams(application: Application) -> None:
+    if settings.auto_refresh_enabled:
+        get_refresh_manager().start()
     try:
         await application.bot.set_my_commands(
             [
@@ -1595,11 +1598,12 @@ async def _start_market_data_streams(application: Application) -> None:
                 BotCommand("portfolio_momo", "Compare Binance positions with Strategy A"),
                 BotCommand("portfolio_breakout", "Compare Binance positions with Strategy A"),
                 BotCommand("risk", "Exposure and realized volatility"),
-                BotCommand("performance", "Portfolio returns vs an asset"),
+                BotCommand("performance", "Historical returns, drawdown & benchmark"),
                 BotCommand("distribution", "Forecast percentiles and breadth"),
                 BotCommand("changes", "Largest signal and target changes"),
                 BotCommand("model", "Parameters and period Sharpes"),
                 BotCommand("health", "Snapshot freshness and open coverage"),
+                BotCommand("refresh", "Refresh Strategy A data and snapshot now"),
                 BotCommand("manual", "All commands, aliases and lookbacks"),
             ]
         )
@@ -1648,6 +1652,7 @@ async def _start_market_data_streams(application: Application) -> None:
 
 
 async def _stop_market_data_streams(application: Application) -> None:
+    await get_refresh_manager().stop()
     tasks = application.bot_data.get("market_data_stream_tasks", [])
     for task in tasks:
         task.cancel()
@@ -1665,13 +1670,13 @@ def _parse_bare_command(text: str | None) -> tuple[str, list[str]] | None:
     return parts[0].lower(), parts[1:]
 
 
-_ACCOUNT_COMMANDS = {"portfolio_momo", "portfolio_breakout"}
+_SENSITIVE_COMMANDS = {"portfolio_momo", "portfolio_breakout", "refresh"}
 
 
 def _guard_command(name, handler):
     @wraps(handler)
     async def guarded(update, context):
-        if not xsec_telegram._is_authorized(update, sensitive_account=name in _ACCOUNT_COMMANDS):
+        if not xsec_telegram._is_authorized(update, sensitive_account=name in _SENSITIVE_COMMANDS):
             message = getattr(update, "effective_message", None) or update.message
             await message.reply_text("Unauthorized.")
             return
@@ -1694,7 +1699,7 @@ async def _dispatch_bare_command(
     handler = context.application.bot_data.get("bare_command_handlers", {}).get(command)
     if handler is None:
         return
-    if not xsec_telegram._is_authorized(update, sensitive_account=command in _ACCOUNT_COMMANDS):
+    if not xsec_telegram._is_authorized(update, sensitive_account=command in _SENSITIVE_COMMANDS):
         await message.reply_text("Unauthorized.")
         return
     context.args = args
@@ -1768,9 +1773,11 @@ def _register_commands(application: Application) -> None:
         "rebalance": xsec_telegram.rebalance_command,
         "risk": xsec_telegram.risk_command,
         "performance": xsec_telegram.performance_command,
+        "perf": xsec_telegram.performance_command,
         "distribution": xsec_telegram.distribution_command,
         "changes": xsec_telegram.changes_command,
         "health": xsec_telegram.health_command,
+        "refresh": xsec_telegram.refresh_command,
         "manual": xsec_telegram.manual_command,
         "help": xsec_telegram.manual_command,
         "sleeves": xsec_telegram.sleeves_command,
